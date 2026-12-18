@@ -225,9 +225,9 @@ function parseStandardSuffix(body, section) {
     raw[k] = v;
   }
 
-  const effort = normalizeEffort(raw.effort);
+  const effort = normalizeEffort(raw.energy ?? raw.effort);
   const time = normalizeTime(raw.time, effort);
-  const fun = clampRating(raw.fun, 3);
+  const fun = clampRating(raw.joy ?? raw.fun, 3);
   const impact = normalizeImpact(raw.impact ?? raw.imp, inferImpactFromSection(section));
   const conv = raw.conv || null;
 
@@ -265,14 +265,14 @@ export function formatTaskLine(checkbox, cleanBody, meta) {
 }
 
 /**
- * Format standard metadata suffix.
+ * Format standard metadata suffix in canonical order: joy | impact | energy | time.
  */
 export function formatStandardSuffix(meta) {
-  const effort = normalizeEffort(meta.effort);
+  const effort = normalizeEffort(meta.energy ?? meta.effort);
   const time = normalizeTime(meta.time, effort);
-  const fun = clampRating(meta.fun, 3);
+  const fun = clampRating(meta.joy ?? meta.fun, 3);
   const impact = normalizeImpact(meta.impact ?? meta.imp, 'P2');
-  const parts = [`effort:${effort}`, `time:${time}`, `fun:${fun}`, `impact:${impact}`];
+  const parts = [`joy:${fun}`, `impact:${impact}`, `energy:${effort}`, `time:${time}`];
   if (meta.conv) {
     parts.push(`conv:${meta.conv}`);
   }
