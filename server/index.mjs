@@ -17,11 +17,6 @@ import {
   formatTaskLine,
 } from './todo-parser.mjs';
 import { prioritizeTasks, ENERGY_LEVELS, TIME_AVAIL_OPTIONS } from './prioritizer.mjs';
-import {
-  hasConversationService,
-  getConversationStatus,
-  createTaskConversation,
-} from './conversations.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const execFileAsync = promisify(execFile);
@@ -167,39 +162,6 @@ async function getActiveTodoPath(explicitPath) {
   return path.join(process.cwd(), 'TODO.md');
 }
 
-/**
- * Refresh live conversation status for all open tasks that have a tracked conv ID.
- * If ConversationService confirms a conversation was deleted/archived, clear its stale conv ID.
- */
-async function syncTrackedConversations(parsed) {
-  if (!hasConversationService()) {
-    return {};
-  }
-  const statuses = {};
-  let dirty = false;
-
-  const tracked = parsed.tasks.filter((t) => !t.done && t.meta.conv);
-  await Promise.all(
-    tracked.map(async (task) => {
-      const convId = task.meta.conv;
-      const status = await getConversationStatus(convId);
-      if (status) {
-        statuses[convId] = status;
-      } else {
-        // Conversation no longer exists or was archived -> detach stale ID
-        task.meta.conv = null;
-        task._dirty = true;
-        dirty = true;
-      }
-    }),
-  );
-
-  if (dirty) {
-    await writeStandardizedTodo(parsed, { standardizeAll: false });
-  }
-  return statuses;
-}
-
 async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = true }) {
   const state = await loadState();
   const activeEnergy = ENERGY_LEVELS.includes(energy) ? energy : (state.energy || 'medium');
@@ -223,15 +185,9 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = 
     }
   }
 
-  const convStatuses = await syncTrackedConversations(parsed);
   const prioritized = prioritizeTasks(parsed.tasks, {
     energy: activeEnergy,
     availableTime: activeTime,
-  });
-
-  const attachStatus = (task) => ({
-    ...task,
-    convStatus: task.meta.conv ? convStatuses[task.meta.conv] || null : null,
   });
 
   const discoveredPaths = await discoverTodoFiles();
@@ -253,31 +209,9 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = 
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     totalOpen: prioritized.allOpen.length,
-    canSpawnViaServer: hasConversationService(),
-    top5: prioritized.top5.map(attachStatus),
-    allOpen: prioritized.allOpen.map(attachStatus),
+    top5: prioritized.top5,
+    allOpen: prioritized.allOpen,
   };
-}
-
-function buildTaskPrompt(task, todoPath) {
-  const lines = [
-    `Work on the following prioritized TODO item from \`${todoPath}\`:`,
-    '',
-    `**Task:** ${task.title}`,
-    `**Section:** ${task.section}`,
-    `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
-  ];
-  if (task.details && task.details.length > 0) {
-    lines.push('', '**Details / Subtasks:**');
-    for (const d of task.details) {
-      lines.push(`- ${d.replace(/^[-*]\s+/, '')}`);
-    }
-  }
-  lines.push(
-    '',
-    'When finished, mark the task `[x]` in `TODO.md` and summarize what was implemented and verified.',
-  );
-  return lines.join('\n');
 }
 
 function formatSummaryText(board) {
@@ -290,10 +224,7 @@ function formatSummaryText(board) {
   const lines = [
     `TODO.md Next Top 5 (energy: ${board.energy}, time: ${board.availableTime}) from ${board.todoPath}:`,
     ...board.top5.map((t, i) => {
-      const convPart = t.meta.conv
-        ? ` — [Tracked Conversation](conversation://${t.meta.conv})`
-        : '';
-      return `${i + 1}. [${t.score}pts] ${t.title} (Joy: ${t.meta.fun}/5, Impact: ${t.meta.impact || 'P2'}, Energy: ${t.meta.effort}, Time: ${t.meta.time})${convPart}`;
+      return `${i + 1}. [${t.score}pts] ${t.title} (Joy: ${t.meta.fun}/5, Impact: ${t.meta.impact || 'P2'}, Energy: ${t.meta.effort}, Time: ${t.meta.time})`;
     }),
   ];
   if (board.unstandardizedCount > 0) {
@@ -313,7 +244,7 @@ server.registerResource(
   APP_URI,
   {
     mimeType: 'text/html;profile=mcp-app',
-    description: 'Interactive Next Up task prioritization & conversation launcher UI',
+    description: 'Interactive Next Up task prioritization panel',
   },
   async () => {
     const htmlPath = process.env.TODO_NEXT_UP_HTML || DEFAULT_HTML_PATH;
@@ -339,7 +270,7 @@ server.registerTool(
   {
     title: 'TODO.md Next',
     description:
-      'Opens the TODO.md Next prioritization panel, showing the top 5 tasks ranked by effort, implementation time, fun, and importance, plus tracked conversations.',
+      'Opens the TODO.md Next prioritization panel, showing the top 5 tasks ranked by effort, implementation time, fun, and importance.',
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
       energy: z
@@ -470,165 +401,7 @@ server.registerTool(
   },
 );
 
-// 4. Launch or reuse a tracked conversation for a todo item
-server.registerTool(
-  'launch_todo_conversation',
-  {
-    title: 'Launch or Reuse Todo Conversation',
-    description:
-      'Reuses the existing tracked conversation for a TODO item if it still exists, or spawns a new conversation with the task context injected and records its ID in TODO.md.',
-    inputSchema: {
-      todoPath: z.string().optional(),
-      taskId: z.string().optional().describe('Task ID to launch'),
-      rank: z.number().min(1).max(5).optional().describe('Or 1-based Top 5 rank'),
-      preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
-      forceNew: z.boolean().optional().describe('Force spawning a new conversation even if one is tracked'),
-      model: z.string().optional().describe('Optional model tier/ID (defaults to flash)'),
-    },
-    _meta: {
-      ui: { visibility: ['model', 'app'] },
-    },
-  },
-  async (args = {}) => {
-    const resolvedPath = await getActiveTodoPath(args.todoPath);
-    const parsed = await parseTodoFile(resolvedPath);
-    await syncTrackedConversations(parsed);
-
-    let task = null;
-    if (args.taskId) {
-      task = parsed.tasks.find((t) => !t.done && t.id === args.taskId);
-    } else if (args.rank) {
-      const { top5 } = prioritizeTasks(parsed.tasks, args.preset || 'balanced');
-      task = top5[args.rank - 1] || null;
-    }
-
-    if (!task) {
-      throw new Error('Matching open task not found in TODO.md');
-    }
-
-    // Reuse existing tracked conversation if present and not forcing new
-    if (task.meta.conv && !args.forceNew) {
-      const status = hasConversationService()
-        ? await getConversationStatus(task.meta.conv)
-        : { id: task.meta.conv, title: task.title, runState: 'UNKNOWN' };
-
-      if (status) {
-        const board = await buildBoardPayload({
-      todoPath: resolvedPath,
-      energy: args.energy,
-      availableTime: args.availableTime,
-    });
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Reusing tracked conversation for "${task.title}": [${status.title}](conversation://${task.meta.conv}) (${status.runState})`,
-            },
-          ],
-          structuredContent: {
-            reused: true,
-            conversationId: task.meta.conv,
-            convStatus: status,
-            task,
-            board,
-          },
-        };
-      }
-    }
-
-    const promptText = buildTaskPrompt(task, resolvedPath);
-
-    if (hasConversationService()) {
-      const created = await createTaskConversation({
-        title: `Todo: ${task.title}`,
-        promptText,
-        model: args.model || 'flash',
-      });
-      task.meta.conv = created.id;
-      task._dirty = true;
-      await writeStandardizedTodo(parsed, { standardizeAll: false });
-      const board = await buildBoardPayload({
-      todoPath: resolvedPath,
-      energy: args.energy,
-      availableTime: args.availableTime,
-    });
-
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Spawned new conversation for "${task.title}": [${created.title}](conversation://${created.id})`,
-          },
-        ],
-        structuredContent: {
-          reused: false,
-          createdByServer: true,
-          conversationId: created.id,
-          convStatus: created,
-          task,
-          board,
-        },
-      };
-    }
-
-    // Fallback when LS env vars are not present in MCP server process:
-    // the MCP App UI will call app.sendMessage({ target: "new" }) and then link_todo_conversation.
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Prepared prompt for "${task.title}" (needs client conversation spawn).`,
-        },
-      ],
-      structuredContent: {
-        reused: false,
-        needsClientSpawn: true,
-        promptText,
-        task,
-      },
-    };
-  },
-);
-
-// 5. App-only tool: persist or clear a conversationId on a task in TODO.md
-server.registerTool(
-  'link_todo_conversation',
-  {
-    title: 'Link Conversation to Todo',
-    description: 'Stores or clears the tracked conversationId on a task in TODO.md.',
-    inputSchema: {
-      todoPath: z.string().optional(),
-      taskId: z.string(),
-      conversationId: z.string().nullable(),
-      preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
-    },
-    _meta: {
-      ui: { visibility: ['app'] },
-    },
-  },
-  async (args) => {
-    const resolvedPath = await getActiveTodoPath(args.todoPath);
-    const parsed = await parseTodoFile(resolvedPath);
-    const task = parsed.tasks.find((t) => !t.done && t.id === args.taskId);
-    if (!task) {
-      throw new Error(`Open task ${args.taskId} not found in ${resolvedPath}`);
-    }
-    task.meta.conv = args.conversationId || null;
-    task._dirty = true;
-    await writeStandardizedTodo(parsed, { standardizeAll: false });
-    const board = await buildBoardPayload({
-      todoPath: resolvedPath,
-      energy: args.energy,
-      availableTime: args.availableTime,
-    });
-    return {
-      content: [{ type: 'text', text: `Linked conversation ${args.conversationId || 'none'} to "${task.title}"` }],
-      structuredContent: board,
-    };
-  },
-);
-
-// 6. App-only tool: rebuild dist/app.html from ui/app.ts + ui/template.html for fast UI iteration
+// 4. App-only tool: rebuild dist/app.html from ui/app.ts + ui/template.html for fast UI iteration
 server.registerTool(
   'debug_rebuild_ui',
   {

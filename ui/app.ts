@@ -9,14 +9,6 @@ interface TaskMeta {
   time: string;
   fun: number;
   impact: 'P0' | 'P1' | 'P2' | 'P3';
-  conv: string | null;
-}
-
-interface ConvStatus {
-  id: string;
-  title: string;
-  runState: string;
-  updateTime?: string | null;
 }
 
 interface TaskItem {
@@ -30,7 +22,6 @@ interface TaskItem {
   meta: TaskMeta;
   details: string[];
   score: number;
-  convStatus?: ConvStatus | null;
 }
 
 interface BoardPayload {
@@ -187,119 +178,52 @@ async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) 
   }
 }
 
-async function handleLaunchOrReuse(task: TaskItem, forceNew = false) {
+function buildTaskPrompt(task: TaskItem, todoPath: string): string {
+  const lines = [
+    `Work on the following prioritized TODO item from \`${todoPath}\`:`,
+    '',
+    `**Task:** ${task.title}`,
+    `**Section:** ${task.section}`,
+    `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
+  ];
+  if (task.details && task.details.length > 0) {
+    lines.push('', '**Details / Subtasks:**');
+    for (const d of task.details) {
+      lines.push(`- ${d.replace(/^[-*]\s+/, '')}`);
+    }
+  }
+  lines.push(
+    '',
+    'When finished, mark the task `[x]` in `TODO.md` and summarize what was implemented and verified.',
+  );
+  return lines.join('\n');
+}
+
+async function handleDiveIn(task: TaskItem) {
+  const caps = app.getHostCapabilities();
+  if (!caps?.message) {
+    showToast('Chat messaging is not available in this view.', 'err');
+    return;
+  }
   try {
     busyTaskId = task.id;
     render();
-    const res = await callTool('launch_todo_conversation', {
-      todoPath: board?.todoPath,
-      energy: board?.energy,
-      availableTime: board?.availableTime,
-      taskId: task.id,
-      forceNew,
-    });
-    const sc = res.structuredContent as any;
-    if (!sc) return;
-
-    if (sc.board) {
-      board = sc.board as BoardPayload;
-    }
-
-    if (sc.reused) {
-      showToast(`Reusing tracked conversation (${sc.conversationId.slice(0, 8)}...)`, 'ok');
-      return;
-    }
-
-    if (sc.createdByServer) {
-      showToast(`Spawned conversation ${sc.conversationId.slice(0, 8)}...`, 'ok');
-      return;
-    }
-
-    if (sc.needsClientSpawn) {
-      const caps = app.getHostCapabilities();
-      if (!caps?.message) {
-        showToast('Cannot spawn from global view without LS env vars.', 'err');
-        return;
-      }
-      const msgRes: any = await app.sendMessage({
-        role: 'user',
-        content: [{ type: 'text', text: sc.promptText }],
-        _meta: { 'com.google.antigravity/message': { target: 'new' } },
-      } as any);
-
-      const newConvId = msgRes?._meta?.['com.google.antigravity/message']?.conversationId;
-      if (newConvId) {
-        const linkRes = await callTool('link_todo_conversation', {
-          todoPath: board?.todoPath,
-          energy: board?.energy,
-          availableTime: board?.availableTime,
-          taskId: task.id,
-          conversationId: newConvId,
-        });
-        if (linkRes.structuredContent) {
-          board = linkRes.structuredContent as unknown as BoardPayload;
-        }
-        showToast(`Spawned & linked conversation ${newConvId.slice(0, 8)}...`, 'ok');
-      } else {
-        showToast('Sent prompt to new conversation.', 'ok');
-      }
-    }
-  } catch (err: any) {
-    showToast(`Launch failed: ${err?.message || err}`, 'err');
-  } finally {
-    busyTaskId = null;
-    render();
-  }
-}
-
-async function handleDetachConv(taskId: string) {
-  try {
-    busyTaskId = taskId;
-    render();
-    const res = await callTool('link_todo_conversation', {
-      todoPath: board?.todoPath,
-      energy: board?.energy,
-      availableTime: board?.availableTime,
-      taskId,
-      conversationId: null,
-    });
-    if (res.structuredContent) {
-      board = res.structuredContent as unknown as BoardPayload;
-    }
-    showToast('Detached tracked conversation.', 'info');
-  } catch (err: any) {
-    showToast(`Detach failed: ${err?.message || err}`, 'err');
-  } finally {
-    busyTaskId = null;
-    render();
-  }
-}
-
-async function handleSendConvToChat(task: TaskItem) {
-  const caps = app.getHostCapabilities();
-  if (!caps?.message || !task.meta.conv) return;
-  try {
     await app.sendMessage({
       role: 'user',
-      content: [
-        {
-          type: 'text',
-          text: `Continue work on **${task.title}** in its tracked conversation: [${task.title}](conversation://${task.meta.conv})`,
-        },
-      ],
+      content: [{ type: 'text', text: buildTaskPrompt(task, board?.todoPath || 'TODO.md') }],
     });
-    showToast('Referenced tracked conversation in chat.', 'ok');
+    showToast(`Sent "${task.title}" to current conversation`, 'ok');
   } catch (err: any) {
     showToast(`Send failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
   }
 }
 
 function renderTaskCard(task: TaskItem) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
-  const hasConv = Boolean(task.meta.conv);
-  const caps = app.getHostCapabilities();
-  const canMsg = Boolean(caps?.message);
 
   const impact = task.meta.impact || 'P2';
   const joy = Number(task.meta.fun) || 3;
@@ -307,7 +231,7 @@ function renderTaskCard(task: TaskItem) {
   const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
-    <article class="card ${hasConv ? 'card-linked' : ''}" data-task-id="${esc(task.id)}">
+    <article class="card" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
           <span class="section-tag">${esc(sectionLabel)}</span>
@@ -344,33 +268,14 @@ function renderTaskCard(task: TaskItem) {
       </div>
 
       <div class="card-footer">
-        ${hasConv
-      ? `
-            <div class="conv-bar">
-              <span class="conv-badge">
-                <span class="pulse"></span>
-                Tracked: <code>${esc(task.meta.conv!.slice(0, 8))}</code>
-                ${task.convStatus ? `(${esc(task.convStatus.runState.replace('RUN_STATE_', ''))})` : ''}
-              </span>
-              <div class="conv-btns">
-                ${canMsg ? `<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${esc(task.id)}" title="Post clickable conversation link in chat" ${isBusy ? 'disabled' : ''}>Link in Chat</button>` : ''}
-                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${esc(task.meta.conv!)}">Copy Link</button>
-                <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${esc(task.id)}" title="Unlink conversation" ${isBusy ? 'disabled' : ''}>Detach</button>
-                <button class="btn-secondary btn-sm" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>✓ Mark Done</button>
-              </div>
-            </div>
-          `
-      : `
-            <div class="footer-actions">
-              <button class="btn-primary" data-action="launch-conv" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
-                ${isBusy ? 'Diving in...' : 'Dive In'}
-              </button>
-              <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
-                ✓ Mark Done
-              </button>
-            </div>
-          `
-    }
+        <div class="footer-actions">
+          <button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+            ${isBusy ? 'Sending...' : 'Dive In'}
+          </button>
+          <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
+            ✓ Mark Done
+          </button>
+        </div>
       </div>
     </article>
   `;
@@ -524,21 +429,8 @@ function render() {
         handleUpdateMeta(id, { imp: val });
       } else if (action === 'toggle-done') {
         handleUpdateMeta(id, { done: true });
-      } else if (action === 'launch-conv' && task) {
-        handleLaunchOrReuse(task, false);
-      } else if (action === 'detach-conv') {
-        handleDetachConv(id);
-      } else if (action === 'send-conv-chat' && task) {
-        handleSendConvToChat(task);
-      } else if (action === 'copy-conv') {
-        const convId = (el as HTMLElement).dataset.conv || '';
-        const link = `conversation://${convId}`;
-        try {
-          await navigator.clipboard.writeText(link);
-          showToast(`Copied ${link}`, 'ok');
-        } catch {
-          showToast(link, 'info');
-        }
+      } else if (action === 'dive-in' && task) {
+        handleDiveIn(task);
       }
     });
   });

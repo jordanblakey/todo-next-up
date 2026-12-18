@@ -5,11 +5,11 @@
   "author": "jordanblakey",
   "repository": "https://github.com/jordanblakey/todo-next-up",
   "homepage": "https://github.com/jordanblakey/todo-next-up",
-  "description": "Converts TODO.md into a prioritized Next Up panel ranked by effort, implementation time, fun, and importance, and launches or reuses tracked conversations for top tasks.",
+  "description": "Converts any workspace TODO.md into a prioritized Next Up panel ranked by joy, impact, energy, and time.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open TODO.md Next panel",
     "Triage and standardize this repo's TODO.md into the canonical format",
-    "Launch or reuse a conversation for the top TODO.md Next task"
+    "Work on the top TODO.md Next task in this conversation"
   ]
 }
