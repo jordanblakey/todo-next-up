@@ -293,11 +293,6 @@ function renderTaskCard(task: TaskItem) {
           <span class="section-tag">${esc(sectionLabel)}</span>
           ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
         </div>
-        <div class="card-actions-top">
-          <button class="btn-mark-done" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
-            ✓ Mark Done
-          </button>
-        </div>
       </div>
 
       <div class="card-title-row">
@@ -342,13 +337,19 @@ function renderTaskCard(task: TaskItem) {
                 <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${esc(task.meta.conv!)}">Copy Link</button>
                 ${canMsg ? `<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>Reuse in Chat</button>` : ''}
                 <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${esc(task.id)}" title="Unlink conversation" ${isBusy ? 'disabled' : ''}>Detach</button>
+                <button class="btn-secondary btn-sm" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>✓ Mark Done</button>
               </div>
             </div>
           `
       : `
-            <button class="btn-primary" data-action="launch-conv" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
-              ${isBusy ? 'Launching...' : 'Start in New Conversation'}
-            </button>
+            <div class="footer-actions">
+              <button class="btn-primary" data-action="launch-conv" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+                ${isBusy ? 'Launching...' : 'Start in New Conversation'}
+              </button>
+              <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
+                ✓ Mark Done
+              </button>
+            </div>
           `
     }
       </div>
