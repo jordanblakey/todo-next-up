@@ -265,7 +265,7 @@ function buildTaskPrompt(task, todoPath) {
     '',
     `**Task:** ${task.title}`,
     `**Section:** ${task.section}`,
-    `**Priority Metadata:** Effort \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\` | Fun \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\``,
+    `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
   ];
   if (task.details && task.details.length > 0) {
     lines.push('', '**Details / Subtasks:**');
@@ -293,7 +293,7 @@ function formatSummaryText(board) {
       const convPart = t.meta.conv
         ? ` — [Tracked Conversation](conversation://${t.meta.conv})`
         : '';
-      return `${i + 1}. [${t.score}pts] ${t.title} (Effort: ${t.meta.effort}, Time: ${t.meta.time}, Fun: ${t.meta.fun}/5, Impact: ${t.meta.impact || 'P2'})${convPart}`;
+      return `${i + 1}. [${t.score}pts] ${t.title} (Joy: ${t.meta.fun}/5, Impact: ${t.meta.impact || 'P2'}, Energy: ${t.meta.effort}, Time: ${t.meta.time})${convPart}`;
     }),
   ];
   if (board.unstandardizedCount > 0) {

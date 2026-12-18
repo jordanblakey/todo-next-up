@@ -302,6 +302,8 @@ function renderTaskCard(task: TaskItem) {
   const canMsg = Boolean(caps?.message);
 
   const impact = task.meta.impact || 'P2';
+  const joy = Number(task.meta.fun) || 3;
+  const joyTier = joy >= 5 ? 'p0' : joy === 4 ? 'p1' : joy === 3 ? 'p2' : 'p3';
   const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
@@ -335,10 +337,10 @@ function renderTaskCard(task: TaskItem) {
     }
 
       <div class="chips-row">
-        <span class="chip chip-effort">Effort: <strong>${esc(task.meta.effort)}</strong></span>
+        <span class="chip chip-tier-${joyTier}">Joy: <strong>${joy}/5</strong></span>
+        <span class="chip chip-tier-${esc(impact.toLowerCase())}">Impact: <strong>${esc(impact)}</strong></span>
+        <span class="chip chip-energy">Energy: <strong>${esc(task.meta.effort)}</strong></span>
         <span class="chip chip-time">Time: <strong>${esc(task.meta.time)}</strong></span>
-        <span class="chip chip-fun">Fun: <strong>${task.meta.fun}/5</strong></span>
-        <span class="chip chip-impact chip-impact-${esc(impact.toLowerCase())}">Impact: <strong>${esc(impact)}</strong></span>
       </div>
 
       <div class="card-footer">

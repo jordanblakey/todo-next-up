@@ -23,12 +23,12 @@ When triaging or rewriting `TODO.md` (whether via `sweep_todo` or directly):
 
 1. **Always place the `todo:` annotation immediately after `**Title**`** (never at the end of a long inline description):
    ```markdown
-   - [ ] **Task Title** — `todo: [effort:S | time:2h | fun:4 | impact:P0 | conv:optional-id]`
-   - [x] **Done Task** — `todo: [effort:S | time:2h | fun:3 | impact:P1]` — optional inline summary...
+   - [ ] **Task Title** — `todo: [joy:4 | impact:P0 | energy:S | time:2h | conv:optional-id]`
+   - [x] **Done Task** — `todo: [joy:3 | impact:P1 | energy:S | time:2h]` — optional inline summary...
    ```
 2. **Shoehorn any messy list into this format:**
    - Convert plain `- item`, `* item`, `1. item`, or `[ ] item` lines into `- [ ] **Title** — \`todo: [...]\`` (bolding the title and preserving any trailing description after the `todo:` tag).
    - Standardize `[x]` done items too (and omit/clear `conv:` on done items).
-   - Estimate missing `effort` (`XS` | `S` | `M` | `L` | `XL`), `time` (`15m` | `30m` | `1h` | `2h` | `4h` | `1d` | `3d`), `fun` (`1`–`5`), and `impact` (`P0`–`P3`, where `P0` is highest opportunity) whenever absent.
+   - Estimate missing `joy` (`1`–`5`), `impact` (`P0`–`P3`, where `P0` is highest opportunity), `energy` (`XS` | `S` | `M` | `L` | `XL`), and `time` (`15m` | `30m` | `1h` | `2h` | `4h` | `1d` | `3d`) whenever absent.
 3. **Canonical section separation:**
    - Separate `## Triage`, the `## P0`–`## P3` priority area, and `## Done` with `---` horizontal rules.
