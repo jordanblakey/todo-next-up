@@ -61,6 +61,7 @@ let board: BoardPayload | null = (window as any).__TODO_NEXT_BOARD__ || null;
 let showAll = false;
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
+let debugOpen = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
 let toastTimer: number | null = null;
 
@@ -104,6 +105,23 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   if (res.structuredContent) {
     board = res.structuredContent as unknown as BoardPayload;
     render();
+  }
+}
+
+async function handleRebuildAndReload() {
+  try {
+    debugOpen = false;
+    showToast('Rebuilding UI...', 'info');
+    const res = await callTool('debug_rebuild_ui', {});
+    const sc = res.structuredContent as any;
+    if (sc?.css) {
+      const styleEl = document.querySelector('style');
+      if (styleEl) styleEl.textContent = sc.css;
+    }
+    await refreshBoard();
+    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B) — reopen tab for JS changes`, 'ok');
+  } catch (err: any) {
+    showToast(`UI rebuild failed: ${err?.message || err}`, 'err');
   }
 }
 
@@ -388,6 +406,21 @@ function render() {
           <h1 class="title">TODO.md Next</h1>
           <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
+        <div class="header-controls">
+          <div class="debug-wrap">
+            <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug ▾</button>
+            ${debugOpen
+      ? `<div class="debug-menu">
+                    <button id="debug-rebuild-btn" class="debug-item" title="Re-bundle dist/app.html and hot-swap CSS in place">⚡ Rebuild & Reload UI</button>
+                    <div class="debug-info">
+                      <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
+                      <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
+                    </div>
+                  </div>`
+      : ''
+    }
+          </div>
+        </div>
       </div>
 
       <div class="subtitle" title="Active TODO.md datastore: ${esc(board.todoPath)}">
@@ -463,6 +496,11 @@ function render() {
     showAll = !showAll;
     render();
   });
+  document.getElementById('debug-toggle')?.addEventListener('click', () => {
+    debugOpen = !debugOpen;
+    render();
+  });
+  document.getElementById('debug-rebuild-btn')?.addEventListener('click', handleRebuildAndReload);
 
   // Wire task actions
   root.querySelectorAll('[data-action]').forEach((el) => {
@@ -555,7 +593,8 @@ function startPolling() {
       !board?.todoPath ||
       board.autoPoll === false ||
       document.visibilityState !== 'visible' ||
-      busyTaskId !== null
+      busyTaskId !== null ||
+      debugOpen
     ) {
       return;
     }
