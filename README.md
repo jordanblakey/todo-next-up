@@ -1,14 +1,18 @@
 # TODO.md Next
 
-An Antigravity plugin (MCP server + MCP App UI) that turns a workspace `TODO.md` into a prioritized **TODO.md Next** panel ranked by **Effort**, **Implementation Time**, **Fun**, and **Impact**.
+An Antigravity plugin (MCP server + MCP App UI) that turns any `TODO.md` into a prioritized **TODO.md Next** panel ranked by your current **Energy** (`Low` | `Med` | `High`) and **Time** (`30m` | `2h` | `2h+`).
 
 ## Features
 
-- **In-place `TODO.md` datastore**: Parses open `- [ ]` tasks and rewrites them into a clean, human-readable standard format (`todo: [effort:S | time:2h | fun:3 | imp:5]`) while preserving headings, `[x]` done items, and nested sub-bullets.
-- **Top 5 Prioritization**: Ranks tasks using **Balanced**, **Quick Wins**, **High Impact**, or **Max Fun** presets, plus an **All Open** sweep view.
-- **Expandable Accordion Details**: Shows a 1-line truncated preview that expands on click to show formatted sub-bullets.
-- **Tracked Conversation Spawning & Reuse**: Launches a new Antigravity conversation with the task's full context injected, records `conv:<conversationId>` in `TODO.md`, and reuses that conversation as long as the todo remains open and active.
-- **Fast UI Iteration**: Built-in **Debug ▾** menu to rebuild `dist/app.html` via `esbuild` and hot-swap CSS in place.
+- **In-place `TODO.md` datastore & auto-triage:** Parses messy braindumps (prose paragraphs, plain bullets, numbered lists, `[ ]`/`[x]` items) and rewrites them into the canonical format placed right after each title:
+  ```markdown
+  - [ ] **Task Title** — `todo: [joy:4 | impact:P1 | energy:S | time:2h]`
+  ```
+- **Canonical section slotting:** Organizes `TODO.md` into `## Triage`, `## P0`–`## P3` (slotted by `impact`), and `## Done` separated by `---` horizontal rules, preserving nested sub-bullets.
+- **Energy & Time recommendation ranker:** Ranks tasks by **Joy** (`1–5`), **Impact** (`P0–P3`), **Energy** (`XS–XL`), and **Time**, color-coded in positive rarity order (**Green** → **Electric Blue** → **Purple** → **Grey**).
+- **Top 5 + Show More & Accordion Details:** Displays the Top 5 tasks with a **Show More** toggle and click-to-expand markdown detail accordions.
+- **Dive In & Tracked Conversations:** Spawns a new Antigravity conversation with full task context, records `conv:<id>` in `TODO.md`, and tracks/links it until the task is marked done or the conversation is removed.
+- **Live 1s `mtime`-gated sync & Debug menu:** Polls `TODO.md` `mtimeMs` every 1s (with a global **Auto-Poll: ON/OFF** toggle and **Rebuild & Reload UI** in **Debug ▾**).
 
 ## Installation
 
@@ -19,4 +23,4 @@ npm install
 npm run build:ui
 ```
 
-Then open **TODO.md Next** from Antigravity's left sidebar or side-pane `+` menu.
+Open **TODO.md Next** from Antigravity's left sidebar or side-pane `+` menu.
