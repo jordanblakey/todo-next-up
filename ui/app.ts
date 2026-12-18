@@ -31,6 +31,7 @@ interface BoardPayload {
   discoveredPaths?: string[];
   energy: 'low' | 'medium' | 'high';
   availableTime: '30m' | '2h' | '2h+';
+  autoPoll: boolean;
   unstandardizedCount: number;
   doneCount: number;
   totalOpen: number;
@@ -199,6 +200,85 @@ function buildTaskPrompt(task: TaskItem, todoPath: string): string {
   return lines.join('\n');
 }
 
+function launchConfetti(originEl: HTMLElement) {
+  const rect = originEl.getBoundingClientRect();
+  const originX = rect.left + rect.width / 2;
+  const originY = rect.top + rect.height / 2;
+
+  const canvas = document.createElement('canvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = Math.max(1, Math.floor(w * dpr));
+  canvas.height = Math.max(1, Math.floor(h * dpr));
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    canvas.remove();
+    return;
+  }
+  ctx.scale(dpr, dpr);
+
+  const colors = ['#22d3ee', '#fb7185', '#facc15', '#4ade80', '#a78bfa', '#f97316'];
+  const pieces = Array.from({ length: 28 }, (_, i) => {
+    const angle = -Math.PI * 0.9 + (Math.PI * 0.8 * i) / 27 + (Math.random() - 0.5) * 0.35;
+    const speed = 150 + Math.random() * 210;
+    return {
+      x: originX + (Math.random() - 0.5) * 14,
+      y: originY + (Math.random() - 0.5) * 6,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 40,
+      size: 4 + Math.random() * 4,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 12,
+      color: colors[i % colors.length],
+    };
+  });
+
+  const durationMs = 780;
+  let start = 0;
+  let last = 0;
+
+  const tick = (now: number) => {
+    if (!start) {
+      start = now;
+      last = now;
+    }
+    const elapsed = now - start;
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    ctx.clearRect(0, 0, w, h);
+    const alpha = Math.max(0, 1 - Math.pow(elapsed / durationMs, 1.8));
+    ctx.globalAlpha = alpha;
+
+    for (const p of pieces) {
+      p.vy += 520 * dt;
+      p.vx *= 0.985;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size * 0.5, -p.size * 0.3, p.size, p.size * 0.6);
+      ctx.restore();
+    }
+
+    if (elapsed < durationMs) {
+      requestAnimationFrame(tick);
+    } else {
+      canvas.remove();
+    }
+  };
+
+  requestAnimationFrame(tick);
+}
+
 async function handleDiveIn(task: TaskItem) {
   const caps = app.getHostCapabilities();
   if (!caps?.message) {
@@ -269,11 +349,11 @@ function renderTaskCard(task: TaskItem) {
 
       <div class="card-footer">
         <div class="footer-actions">
-          <button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
-            ${isBusy ? 'Sending...' : 'Dive In'}
-          </button>
           <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
             ✓ Mark Done
+          </button>
+          <button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+            ${isBusy ? 'Sending...' : 'Dive In'}
           </button>
         </div>
       </div>
@@ -307,6 +387,7 @@ function render() {
       ? `<div class="debug-menu">
                     <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild & Reload UI</button>
                     <button id="debug-refresh-btn" class="debug-item">↻ Refresh View & TODO.md</button>
+                    <button id="debug-autopoll-btn" class="debug-item">${board.autoPoll !== false ? '🔄 Auto-Poll (1s): ON' : '⏸ Auto-Poll (1s): OFF'}</button>
                     <div class="debug-info">
                       <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
                       <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
@@ -400,6 +481,21 @@ function render() {
     await refreshBoard();
     showToast('Refreshed TODO.md', 'ok');
   });
+  document.getElementById('debug-autopoll-btn')?.addEventListener('click', async () => {
+    if (!board) return;
+    const next = board.autoPoll === false;
+    const res = await callTool('set_auto_poll', {
+      enabled: next,
+      todoPath: board.todoPath,
+      energy: board.energy,
+      availableTime: board.availableTime,
+    });
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+    }
+    showToast(`Auto-poll ${next ? 'enabled' : 'disabled'}`, 'info');
+    render();
+  });
 
   // Wire task actions
   root.querySelectorAll('[data-action]').forEach((el) => {
@@ -428,6 +524,7 @@ function render() {
         const val = Number((el as HTMLElement).dataset.val);
         handleUpdateMeta(id, { imp: val });
       } else if (action === 'toggle-done') {
+        launchConfetti(el as HTMLElement);
         handleUpdateMeta(id, { done: true });
       } else if (action === 'dive-in' && task) {
         handleDiveIn(task);
@@ -468,6 +565,7 @@ function startPolling() {
     if (
       pollingInFlight ||
       !board?.todoPath ||
+      board.autoPoll === false ||
       document.visibilityState !== 'visible' ||
       busyTaskId !== null ||
       debugOpen

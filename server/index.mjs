@@ -37,7 +37,7 @@ async function loadState() {
     const raw = await fs.readFile(STATE_PATH, 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { todoPath: null, energy: 'medium', availableTime: '2h+' };
+    return { todoPath: null, energy: 'medium', availableTime: '2h+', autoPoll: true };
   }
 }
 
@@ -206,6 +206,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = 
     discoveredPaths,
     energy: prioritized.energy,
     availableTime: prioritized.availableTime,
+    autoPoll: state.autoPoll !== false,
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     totalOpen: prioritized.allOpen.length,
@@ -471,6 +472,36 @@ server.registerTool(
     return {
       content: [{ type: 'text', text: 'changed' }],
       structuredContent: { changed: true, board },
+    };
+  },
+);
+
+// 8. App-only tool: toggle global auto-poll setting
+server.registerTool(
+  'set_auto_poll',
+  {
+    title: 'Set Auto Poll',
+    description: 'Persists global auto-poll enabled state.',
+    inputSchema: {
+      enabled: z.boolean(),
+      todoPath: z.string().optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args) => {
+    await saveState({ autoPoll: args.enabled });
+    const board = await buildBoardPayload({
+      todoPath: args.todoPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
+    return {
+      content: [{ type: 'text', text: `Auto-poll ${args.enabled ? 'enabled' : 'disabled'}` }],
+      structuredContent: board,
     };
   },
 );
