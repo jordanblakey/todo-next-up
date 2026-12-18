@@ -392,11 +392,63 @@ export async function parseTodoFile(filePath) {
 }
 
 /**
+ * Ensure canonical horizontal rules (`---`) separate Triage, the P0-P3 priority block, and Done.
+ * Avoids inserting duplicates if a `---` already precedes the section heading.
+ */
+function ensureCanonicalHorizontalRules(lines) {
+  const out = [];
+  let changed = false;
+  let seenPriorityArea = false;
+  let seenAnyH2 = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const h2Match = line.match(/^##\s+(.+)$/);
+
+    if (h2Match) {
+      const heading = h2Match[1].trim();
+      const isTriage = /\btriage\b/i.test(heading);
+      const isPriority = /\bP[0-3]\b/i.test(heading);
+      const isDone = /^done\b/i.test(heading);
+
+      let needsRule = false;
+      if (isTriage && seenAnyH2) {
+        needsRule = true;
+      } else if (isPriority && !seenPriorityArea) {
+        seenPriorityArea = true;
+        if (seenAnyH2) needsRule = true;
+      } else if (isDone && seenAnyH2) {
+        needsRule = true;
+      }
+
+      if (needsRule) {
+        // Check backwards past blank lines to see if a horizontal rule is already there
+        let j = out.length - 1;
+        while (j >= 0 && out[j].trim() === '') j--;
+        const hasRule = j >= 0 && /^(-{3,}|\*{3,}|_{3,})$/.test(out[j].trim());
+        if (!hasRule) {
+          if (out.length > 0 && out[out.length - 1].trim() !== '') {
+            out.push('');
+          }
+          out.push('---', '');
+          changed = true;
+        }
+      }
+      seenAnyH2 = true;
+    }
+
+    out.push(line);
+  }
+
+  return { lines: out, changed };
+}
+
+/**
  * Rewrite TODO.md in standard format for tasks (open and done), preserving sections and details.
  * If triageOnly is true, only unstandardized items in a Triage section are coerced & written.
  */
 export async function writeStandardizedTodo(parsed, { standardizeAll = true, triageOnly = false } = {}) {
-  const newLines = [...parsed.lines];
+  let newLines = [...parsed.lines];
   let changed = false;
 
   for (const task of parsed.tasks) {
@@ -411,6 +463,14 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
     const formattedLine = `- ${checkbox} ${task.cleanBody} — ${formatStandardSuffix(meta)}`;
     if (newLines[task.lineIndex] !== formattedLine) {
       newLines[task.lineIndex] = formattedLine;
+      changed = true;
+    }
+  }
+
+  if (standardizeAll) {
+    const hrRes = ensureCanonicalHorizontalRules(newLines);
+    if (hrRes.changed) {
+      newLines = hrRes.lines;
       changed = true;
     }
   }
