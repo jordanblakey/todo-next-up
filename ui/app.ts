@@ -38,7 +38,8 @@ interface BoardPayload {
   exists: boolean;
   mtimeMs?: number;
   discoveredPaths?: string[];
-  preset: 'balanced' | 'quick_wins' | 'high_impact' | 'max_fun';
+  energy: 'low' | 'medium' | 'high';
+  availableTime: '15m' | '30m' | '1h' | '2h' | '4h' | 'any';
   unstandardizedCount: number;
   doneCount: number;
   totalOpen: number;
@@ -47,12 +48,20 @@ interface BoardPayload {
   allOpen: TaskItem[];
 }
 
-const PRESET_LABELS: Record<string, string> = {
-  balanced: 'Balanced',
-  quick_wins: 'Quick Wins',
-  high_impact: 'High Impact',
-  max_fun: 'Max Fun',
-};
+const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string }[] = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Med' },
+  { value: 'high', label: 'High' },
+];
+
+const TIME_CHIPS: { value: '15m' | '30m' | '1h' | '2h' | '4h' | 'any'; label: string }[] = [
+  { value: '15m', label: '15m' },
+  { value: '30m', label: '30m' },
+  { value: '1h', label: '1h' },
+  { value: '2h', label: '2h' },
+  { value: '4h', label: '4h' },
+  { value: 'any', label: 'Any' },
+];
 
 const existingApp = (window as any).__TODO_NEXT_APP__ as App | undefined;
 const app = existingApp || new App({ name: 'TODO.md Next', version: '1.0.0' }, {});
@@ -99,7 +108,8 @@ async function callTool(name: string, args: Record<string, unknown>) {
 async function refreshBoard(extra: Record<string, unknown> = {}) {
   const res = await callTool('open_next_up', {
     todoPath: board?.todoPath,
-    preset: board?.preset,
+    energy: board?.energy,
+    availableTime: board?.availableTime,
     ...extra,
   });
   if (res.structuredContent) {
@@ -113,7 +123,8 @@ async function handleTriage() {
     showToast('Triaging TODO.md...', 'info');
     const res = await callTool('sweep_todo', {
       todoPath: board?.todoPath,
-      preset: board?.preset,
+      energy: board?.energy,
+      availableTime: board?.availableTime,
     });
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
@@ -158,7 +169,8 @@ async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) 
     render();
     const res = await callTool('update_todo_meta', {
       todoPath: board?.todoPath,
-      preset: board?.preset,
+      energy: board?.energy,
+      availableTime: board?.availableTime,
       taskId,
       ...patch,
     });
@@ -179,7 +191,8 @@ async function handleLaunchOrReuse(task: TaskItem, forceNew = false) {
     render();
     const res = await callTool('launch_todo_conversation', {
       todoPath: board?.todoPath,
-      preset: board?.preset,
+      energy: board?.energy,
+      availableTime: board?.availableTime,
       taskId: task.id,
       forceNew,
     });
@@ -216,7 +229,8 @@ async function handleLaunchOrReuse(task: TaskItem, forceNew = false) {
       if (newConvId) {
         const linkRes = await callTool('link_todo_conversation', {
           todoPath: board?.todoPath,
-          preset: board?.preset,
+          energy: board?.energy,
+          availableTime: board?.availableTime,
           taskId: task.id,
           conversationId: newConvId,
         });
@@ -242,7 +256,8 @@ async function handleDetachConv(taskId: string) {
     render();
     const res = await callTool('link_todo_conversation', {
       todoPath: board?.todoPath,
-      preset: board?.preset,
+      energy: board?.energy,
+      availableTime: board?.availableTime,
       taskId,
       conversationId: null,
     });
@@ -377,11 +392,6 @@ function render() {
           <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
         <div class="header-controls">
-          <select id="preset-select" title="Prioritization preset">
-            ${Object.entries(PRESET_LABELS)
-      .map(([k, label]) => `<option value="${k}" ${board!.preset === k ? 'selected' : ''}>${label}</option>`)
-      .join('')}
-          </select>
           <button id="triage-btn" class="btn-secondary" title="Re-triage and standardize TODO.md">
             Triage
           </button>
@@ -412,6 +422,25 @@ function render() {
       : `<code>${esc(board.todoPath)}</code>`
     }
       </div>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <span class="filter-label">Energy</span>
+          <div class="filter-chips">
+            ${ENERGY_CHIPS.map(
+      (c) => `<button class="filter-chip ${board!.energy === c.value ? 'filter-chip-active' : ''}" data-energy="${c.value}">${c.label}</button>`,
+    ).join('')}
+          </div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Time</span>
+          <div class="filter-chips">
+            ${TIME_CHIPS.map(
+      (c) => `<button class="filter-chip ${board!.availableTime === c.value ? 'filter-chip-active' : ''}" data-time="${c.value}">${c.label}</button>`,
+    ).join('')}
+          </div>
+        </div>
+      </div>
     </header>
 
     ${toastMsg ? `<div class="toast toast-${toastMsg.kind}">${esc(toastMsg.text)}</div>` : ''}
@@ -435,9 +464,17 @@ function render() {
     const todoPath = (e.target as HTMLSelectElement).value;
     refreshBoard({ todoPath });
   });
-  document.getElementById('preset-select')?.addEventListener('change', (e) => {
-    const preset = (e.target as HTMLSelectElement).value;
-    refreshBoard({ preset });
+  root.querySelectorAll('[data-energy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const energy = (btn as HTMLElement).dataset.energy;
+      refreshBoard({ energy });
+    });
+  });
+  root.querySelectorAll('[data-time]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const availableTime = (btn as HTMLElement).dataset.time;
+      refreshBoard({ availableTime });
+    });
   });
   document.getElementById('triage-btn')?.addEventListener('click', handleTriage);
   document.getElementById('show-more-btn')?.addEventListener('click', () => {
@@ -546,7 +583,8 @@ function startPolling() {
       const res = await callTool('poll_todo', {
         todoPath: board.todoPath,
         lastMtimeMs: board.mtimeMs ?? 0,
-        preset: board.preset,
+        energy: board.energy,
+        availableTime: board.availableTime,
       });
       const sc = res.structuredContent as any;
       if (sc?.changed && sc.board) {

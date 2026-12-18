@@ -16,7 +16,7 @@ import {
   clampRating,
   formatStandardSuffix,
 } from './todo-parser.mjs';
-import { prioritizeTasks, PRESETS } from './prioritizer.mjs';
+import { prioritizeTasks, ENERGY_LEVELS, TIME_AVAIL_OPTIONS } from './prioritizer.mjs';
 import {
   hasConversationService,
   getConversationStatus,
@@ -42,7 +42,7 @@ async function loadState() {
     const raw = await fs.readFile(STATE_PATH, 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { todoPath: null, preset: 'balanced' };
+    return { todoPath: null, energy: 'medium', availableTime: 'any' };
   }
 }
 
@@ -200,11 +200,15 @@ async function syncTrackedConversations(parsed) {
   return statuses;
 }
 
-async function buildBoardPayload({ todoPath, preset, autoSweep = true }) {
+async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = true }) {
   const state = await loadState();
-  const activePreset = preset || state.preset || 'balanced';
-  if (preset) {
-    await saveState({ preset });
+  const activeEnergy = ENERGY_LEVELS.includes(energy) ? energy : (state.energy || 'medium');
+  const activeTime = TIME_AVAIL_OPTIONS.includes(availableTime) ? availableTime : (state.availableTime || 'any');
+  if (energy || availableTime) {
+    await saveState({
+      ...(energy ? { energy: activeEnergy } : {}),
+      ...(availableTime ? { availableTime: activeTime } : {}),
+    });
   }
 
   const resolvedPath = await getActiveTodoPath(todoPath);
@@ -218,7 +222,10 @@ async function buildBoardPayload({ todoPath, preset, autoSweep = true }) {
   }
 
   const convStatuses = await syncTrackedConversations(parsed);
-  const prioritized = prioritizeTasks(parsed.tasks, activePreset);
+  const prioritized = prioritizeTasks(parsed.tasks, {
+    energy: activeEnergy,
+    availableTime: activeTime,
+  });
 
   const attachStatus = (task) => ({
     ...task,
@@ -239,9 +246,8 @@ async function buildBoardPayload({ todoPath, preset, autoSweep = true }) {
     exists: parsed.exists,
     mtimeMs,
     discoveredPaths,
-    preset: prioritized.preset,
-    weights: prioritized.weights,
-    presets: Object.keys(PRESETS),
+    energy: prioritized.energy,
+    availableTime: prioritized.availableTime,
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     totalOpen: prioritized.allOpen.length,
@@ -280,7 +286,7 @@ function formatSummaryText(board) {
     return `All tasks in ${board.todoPath} are complete! (${board.doneCount} done)`;
   }
   const lines = [
-    `Next Up Top 5 (${board.preset} preset) from ${board.todoPath}:`,
+    `TODO.md Next Top 5 (energy: ${board.energy}, time: ${board.availableTime}) from ${board.todoPath}:`,
     ...board.top5.map((t, i) => {
       const convPart = t.meta.conv
         ? ` — [Tracked Conversation](conversation://${t.meta.conv})`
@@ -334,10 +340,14 @@ server.registerTool(
       'Opens the TODO.md Next prioritization panel, showing the top 5 tasks ranked by effort, implementation time, fun, and importance, plus tracked conversations.',
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
-      preset: z
-        .enum(['balanced', 'quick_wins', 'high_impact', 'max_fun'])
+      energy: z
+        .enum(['low', 'medium', 'high'])
         .optional()
-        .describe('Prioritization preset'),
+        .describe('Current energy level'),
+      availableTime: z
+        .enum(['15m', '30m', '1h', '2h', '4h', 'any'])
+        .optional()
+        .describe('Time available to work'),
       autoSweep: z
         .boolean()
         .optional()
@@ -371,9 +381,8 @@ server.registerTool(
       'Sweeps TODO.md, estimates missing effort/time/fun/impact (P0-P3) details for every open, triage, and done item when absent, rewrites them into the standard [effort | time | fun | impact] format, and returns the updated Next Up Top 5.',
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
-      preset: z
-        .enum(['balanced', 'quick_wins', 'high_impact', 'max_fun'])
-        .optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['15m', '30m', '1h', '2h', '4h', 'any']).optional(),
     },
     _meta: {
       ui: { resourceUri: APP_URI, visibility: ['model', 'app'] },
@@ -386,8 +395,9 @@ server.registerTool(
     const { changed } = await writeStandardizedTodo(parsed, { standardizeAll: true });
     const board = await buildBoardPayload({
       todoPath: resolvedPath,
-      preset: args.preset,
-      autoSweep: false,
+      energy: args.energy,
+      availableTime: args.availableTime,
+      autoSweep: true,
     });
     const note = changed
       ? `Swept and standardized ${beforeUnstandardized} task(s) in ${resolvedPath}.`
@@ -446,7 +456,11 @@ server.registerTool(
       await writeStandardizedTodo(parsed, { standardizeAll: false });
     }
 
-    const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+    const board = await buildBoardPayload({
+      todoPath: resolvedPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
     return {
       content: [{ type: 'text', text: `Updated task "${task.title}"` }],
       structuredContent: board,
@@ -497,7 +511,11 @@ server.registerTool(
         : { id: task.meta.conv, title: task.title, runState: 'UNKNOWN' };
 
       if (status) {
-        const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+        const board = await buildBoardPayload({
+      todoPath: resolvedPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
         return {
           content: [
             {
@@ -527,7 +545,11 @@ server.registerTool(
       task.meta.conv = created.id;
       task._dirty = true;
       await writeStandardizedTodo(parsed, { standardizeAll: false });
-      const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+      const board = await buildBoardPayload({
+      todoPath: resolvedPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
 
       return {
         content: [
@@ -592,7 +614,11 @@ server.registerTool(
     task.meta.conv = args.conversationId || null;
     task._dirty = true;
     await writeStandardizedTodo(parsed, { standardizeAll: false });
-    const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+    const board = await buildBoardPayload({
+      todoPath: resolvedPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
     return {
       content: [{ type: 'text', text: `Linked conversation ${args.conversationId || 'none'} to "${task.title}"` }],
       structuredContent: board,
@@ -640,7 +666,8 @@ server.registerTool(
     inputSchema: {
       todoPath: z.string().optional(),
       lastMtimeMs: z.number().optional(),
-      preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['15m', '30m', '1h', '2h', '4h', 'any']).optional(),
     },
     _meta: {
       ui: { visibility: ['app'] },
@@ -661,7 +688,11 @@ server.registerTool(
         structuredContent: { changed: false, mtimeMs },
       };
     }
-    const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+    const board = await buildBoardPayload({
+      todoPath: resolvedPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+    });
     return {
       content: [{ type: 'text', text: 'changed' }],
       structuredContent: { changed: true, board },
