@@ -213,6 +213,12 @@ async function buildBoardPayload({ todoPath, preset, autoSweep = false }) {
   if (autoSweep && parsed.unstandardizedCount > 0) {
     await writeStandardizedTodo(parsed, { standardizeAll: true });
     parsed = await parseTodoFile(resolvedPath);
+  } else {
+    // Always automatically coerce unstandardized Triage items and estimate their metadata
+    const { changed } = await writeStandardizedTodo(parsed, { standardizeAll: false, triageOnly: true });
+    if (changed) {
+      parsed = await parseTodoFile(resolvedPath);
+    }
   }
 
   const convStatuses = await syncTrackedConversations(parsed);
@@ -358,7 +364,7 @@ server.registerTool(
   {
     title: 'Sweep & Standardize TODO.md',
     description:
-      'Parses TODO.md, normalizes all open tasks to the standard [effort | time | fun | imp] format while preserving sections and details, and returns the updated Next Up Top 5.',
+      'Sweeps TODO.md, estimates missing effort/time/fun/impact (P0-P3) details for every open, triage, and done item when absent, rewrites them into the standard [effort | time | fun | impact] format, and returns the updated Next Up Top 5.',
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
       preset: z

@@ -84,7 +84,52 @@ export function normalizeImpact(raw, fallback = 'P2') {
  */
 function inferImpactFromSection(section) {
   const m = String(section || '').match(/\b(P[0-3])\b/i);
-  return m ? m[1].toUpperCase() : 'P2';
+  return m ? m[1].toUpperCase() : null;
+}
+
+/**
+ * Heuristically estimate effort, time, fun, and impact (P0-P3) when metadata is absent.
+ */
+function estimateTaskMeta(cleanBody, details, section) {
+  const text = `${cleanBody} ${(details || []).join(' ')}`.toLowerCase();
+  const detailCount = (details || []).length;
+
+  // Effort + Time estimation
+  let effort = 'M';
+  if (/\b(typo|flag|toggle|disable|rename|config|constant|remove|bump|version)\b/.test(text) && detailCount <= 1) {
+    effort = 'XS';
+  } else if (/\b(webrtc|multiplayer|networking|p2p|architecture|overhaul|pipeline|rewrite|engine)\b/.test(text) || detailCount >= 5) {
+    effort = 'L';
+  } else if (/\b(fix|tweak|polish|badge|button|icon|sfx|tooltip|clamp|scroll)\b/.test(text) && detailCount <= 2) {
+    effort = 'S';
+  } else if (detailCount === 0 && cleanBody.length < 60) {
+    effort = 'S';
+  }
+  const time = DEFAULT_TIME_BY_EFFORT[effort] || '2h';
+
+  // Fun estimation (1..5)
+  let fun = 3;
+  if (/\b(gameplay|mode|deck|visual|shader|bokeh|audio|music|sfx|juice|animation|trail|ai|cpu|boss|fun)\b/.test(text)) {
+    fun = 4;
+  } else if (/\b(ci\/cd|butler|secret|release|debug|chore|cleanup|lint|export|readme)\b/.test(text)) {
+    fun = 2;
+  }
+
+  // Impact estimation (P0..P3)
+  let impact = inferImpactFromSection(section);
+  if (!impact) {
+    if (/\b(crash|freeze|blocker|critical|broken|steam|release|security|data loss)\b/.test(text)) {
+      impact = 'P0';
+    } else if (/\b(bug|fix|ux|perf|fps|hitch|matchmaking|demo|unlock)\b/.test(text)) {
+      impact = 'P1';
+    } else if (/\b(brainstorm|discussion|idea|maybe|someday|nice to have)\b/.test(text)) {
+      impact = 'P3';
+    } else {
+      impact = 'P2';
+    }
+  }
+
+  return { effort, time, fun, impact, conv: null };
 }
 
 /**
@@ -284,23 +329,11 @@ export async function parseTodoFile(filePath) {
       let parsed = parseStandardSuffix(rawBody, currentSection);
       let standardized = Boolean(parsed);
 
-      if (!parsed && !done) {
+      if (!parsed) {
         parsed = parseLegacySuffix(rawBody, currentSection);
       }
 
-      if (!parsed) {
-        parsed = {
-          cleanBody: rawBody,
-          meta: { effort: 'M', time: '2h', fun: 3, impact: inferImpactFromSection(currentSection), conv: null },
-        };
-      }
-
-      if (!done && !standardized) {
-        unstandardizedCount++;
-      }
-
-      const title = extractTitle(parsed.cleanBody);
-      const id = makeTaskId(currentSection, title);
+      const estimated = !parsed;
 
       activeTask = {
         id,
@@ -308,13 +341,17 @@ export async function parseTodoFile(filePath) {
         section: currentSection,
         done,
         standardized,
-        title,
+        estimated,
+        inTriage: /\btriage\b/i.test(currentSection),
+        title: '',
         summary: '',
-        cleanBody: parsed.cleanBody,
-        meta: parsed.meta,
+        cleanBody: parsed ? parsed.cleanBody : rawBody,
+        meta: parsed ? parsed.meta : null,
         details: [],
         rawLine: line,
       };
+      activeTask.title = extractTitle(activeTask.cleanBody);
+      activeTask.id = makeTaskId(currentSection, activeTask.title);
       tasks.push(activeTask);
       continue;
     }
@@ -332,8 +369,17 @@ export async function parseTodoFile(filePath) {
   }
 
   for (const task of tasks) {
+    if (!task.meta) {
+      task.meta = estimateTaskMeta(task.cleanBody, task.details, task.section);
+    }
+    if (task.done && task.meta.conv) {
+      task.meta.conv = null;
+    }
     task.summary = buildTaskSummary(task.details);
   }
+
+  // Recompute unstandardizedCount including done items that aren't in standard format
+  unstandardizedCount = tasks.filter((t) => !t.standardized).length;
 
   return {
     filePath,
@@ -346,17 +392,23 @@ export async function parseTodoFile(filePath) {
 }
 
 /**
- * Rewrite TODO.md in standard format for all open tasks, preserving sections, done items, and details.
+ * Rewrite TODO.md in standard format for tasks (open and done), preserving sections and details.
+ * If triageOnly is true, only unstandardized items in a Triage section are coerced & written.
  */
-export async function writeStandardizedTodo(parsed, { standardizeAll = true } = {}) {
+export async function writeStandardizedTodo(parsed, { standardizeAll = true, triageOnly = false } = {}) {
   const newLines = [...parsed.lines];
   let changed = false;
 
   for (const task of parsed.tasks) {
-    if (task.done) continue;
-    if (!standardizeAll && !task._dirty) continue;
+    const shouldWrite = triageOnly
+      ? !task.standardized && task.inTriage
+      : standardizeAll || task._dirty;
 
-    const formattedLine = `- [ ] ${task.cleanBody} — ${formatStandardSuffix(task.meta)}`;
+    if (!shouldWrite) continue;
+
+    const checkbox = task.done ? '[x]' : '[ ]';
+    const meta = task.done ? { ...task.meta, conv: null } : task.meta;
+    const formattedLine = `- ${checkbox} ${task.cleanBody} — ${formatStandardSuffix(meta)}`;
     if (newLines[task.lineIndex] !== formattedLine) {
       newLines[task.lineIndex] = formattedLine;
       changed = true;

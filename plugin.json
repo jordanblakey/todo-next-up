@@ -8,8 +8,8 @@
   "description": "Converts TODO.md into a prioritized Next Up panel ranked by effort, implementation time, fun, and importance, and launches or reuses tracked conversations for top tasks.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Open the Next Up panel for TODO.md",
-    "Sweep and standardize TODO.md and show the top 5 tasks",
-    "Launch a conversation for the #1 Next Up task"
+    "Open TODO.md Next panel",
+    "Sweep TODO.md, estimate missing effort/time/fun/impact for all open, triage, and done items, and show the Top 5",
+    "Launch or reuse a conversation for the top TODO.md Next task"
   ]
 }
