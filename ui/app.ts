@@ -535,11 +535,17 @@ function render() {
           `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
           ...(task.details.length > 0 ? ['', '**Details:**', ...task.details.map((d) => `- ${d.replace(/^[-*]\s+/, '')}`)] : []),
         ];
+        const text = lines.join('\n');
         try {
-          await navigator.clipboard.writeText(lines.join('\n'));
+          await navigator.clipboard.writeText(text);
           showToast('Copied task prompt for New Conversation!', 'ok');
         } catch {
-          showToast('Could not access clipboard.', 'err');
+          try {
+            await callTool('copy_to_clipboard', { text });
+            showToast('Copied task prompt for New Conversation!', 'ok');
+          } catch {
+            showToast('Could not access clipboard.', 'err');
+          }
         }
       } else if (action === 'dive-in' && task) {
         handleDiveIn(task);

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -502,6 +502,36 @@ server.registerTool(
     return {
       content: [{ type: 'text', text: `Auto-poll ${args.enabled ? 'enabled' : 'disabled'}` }],
       structuredContent: board,
+    };
+  },
+);
+
+// 9. App-only tool: copy text to OS clipboard (bypasses iframe clipboard restrictions)
+server.registerTool(
+  'copy_to_clipboard',
+  {
+    title: 'Copy to Clipboard',
+    description: 'Copies text to the system clipboard.',
+    inputSchema: {
+      text: z.string(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async ({ text }) => {
+    await new Promise((resolve, reject) => {
+      const cmd = process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip';
+      const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : [];
+      const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'ignore'] });
+      child.on('error', reject);
+      child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`Clipboard exit ${code}`))));
+      child.stdin.write(text, 'utf8');
+      child.stdin.end();
+    });
+    return {
+      content: [{ type: 'text', text: 'Copied to clipboard' }],
+      structuredContent: { copied: true },
     };
   },
 );
