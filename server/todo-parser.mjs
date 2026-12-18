@@ -380,7 +380,8 @@ export async function parseTodoFile(filePath) {
     const taskMatch = line.match(/^(?:[-*]|\d+\.)\s+\[([ xX])\]\s+(.+)$/);
     const plainBulletMatch = !taskMatch ? line.match(/^(?:[-*]|\d+\.)\s+(.+)$/) : null;
     if (taskMatch || plainBulletMatch) {
-      const done = taskMatch ? taskMatch[1].toLowerCase() === 'x' : false;
+      const inDoneSection = /^done\b/i.test(currentSection);
+      const done = taskMatch ? taskMatch[1].toLowerCase() === 'x' : inDoneSection;
       const rawBody = (taskMatch ? taskMatch[2] : plainBulletMatch[1]).trim();
 
       let parsed = parseStandardSuffix(rawBody, currentSection);
@@ -501,6 +502,73 @@ function ensureCanonicalHorizontalRules(lines) {
 }
 
 /**
+ * Split a stream-of-consciousness prose paragraph into individual action-item strings.
+ */
+function splitProseIntoItems(paragraph) {
+  return paragraph
+    // Split on sentence boundaries (. ! ?) or conversational conjunctions (", also ", ", oh and ", "; ")
+    .split(/(?<=[.!?])\s+|,\s+(?:also|oh\s+and|and\s+also)\s+|;\s+/i)
+    .map((s) =>
+      s
+        .replace(/^(?:also|oh\s+and|and\s+also|oh,?|and)\s+/i, '')
+        .replace(/^(?:need\s+to|we\s+should\s+(?:totally\s+)?|maybe\s+(?:add\s+)?)\s*/i, '')
+        .replace(/[.]+$/, '')
+        .trim(),
+    )
+    .filter((s) => s.length >= 4);
+}
+
+/**
+ * Coerce stream-of-consciousness prose paragraphs into standardized `- [ ]` / `- [x]` items.
+ */
+function coerceProseParagraphs(lines) {
+  const out = [];
+  let changed = false;
+  let currentSection = 'General';
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const h2 = line.match(/^##\s+(.+)$/);
+    if (h2) {
+      currentSection = h2[1].trim();
+      out.push(line);
+      continue;
+    }
+
+    const trimmed = line.trim();
+    const isStructural =
+      trimmed === '' ||
+      /^#{1,6}\s+/.test(trimmed) ||
+      /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed) ||
+      /^\*[^*]+\*$/.test(trimmed) ||
+      /^(?:[-*]|\d+\.)\s+/.test(trimmed) ||
+      /^\s+/.test(line) ||
+      /^reference\b/i.test(trimmed);
+
+    if (isStructural) {
+      out.push(line);
+      continue;
+    }
+
+    const parts = splitProseIntoItems(trimmed);
+    if (parts.length > 0) {
+      const inDone = /^done\b/i.test(currentSection);
+      const checkbox = inDone ? '[x]' : '[ ]';
+      for (const part of parts) {
+        const meta = estimateTaskMeta(part, [], currentSection);
+        if (inDone) meta.conv = null;
+        out.push(formatTaskLine(checkbox, part, meta));
+      }
+      changed = true;
+    } else {
+      out.push(line);
+    }
+  }
+
+  return { lines: out, changed };
+}
+
+/**
  * Rewrite TODO.md in standard format for tasks (open and done), preserving sections and details.
  * If triageOnly is true, only unstandardized items in a Triage section are coerced & written.
  */
@@ -525,6 +593,11 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
   }
 
   if (standardizeAll) {
+    const proseRes = coerceProseParagraphs(newLines);
+    if (proseRes.changed) {
+      newLines = proseRes.lines;
+      changed = true;
+    }
     const hrRes = ensureCanonicalHorizontalRules(newLines);
     if (hrRes.changed) {
       newLines = hrRes.lines;
