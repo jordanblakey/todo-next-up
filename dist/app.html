@@ -214,14 +214,6 @@
       flex-wrap: wrap;
     }
 
-    .score-pill {
-      background: var(--color-background-tertiary, #252530);
-      font-weight: 700;
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 999px;
-    }
-
     .section-tag {
       font-size: 11px;
       color: var(--color-text-secondary, #9b9ba7);
@@ -536,7 +528,6 @@ container holding the app. Specify either width or maxWidth, and either height o
     <article class="card ${i?"card-linked":""} ${t.standardized?"":"card-unstd"}" data-task-id="${G(t.id)}">
       <div class="card-top">
         <div class="card-left">
-          <span class="score-pill" title="Priority Score">${t.score} pts</span>
           <span class="section-tag">${G(t.section)}</span>
           ${t.standardized?"":'<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>'}
         </div>

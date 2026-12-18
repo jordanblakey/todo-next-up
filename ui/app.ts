@@ -275,7 +275,6 @@ function renderTaskCard(task: TaskItem) {
     <article class="card ${hasConv ? 'card-linked' : ''} ${!task.standardized ? 'card-unstd' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
-          <span class="score-pill" title="Priority Score">${task.score} pts</span>
           <span class="section-tag">${esc(task.section)}</span>
           ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
         </div>
