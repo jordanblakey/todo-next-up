@@ -160,6 +160,40 @@ async function handleRebuildAndReload() {
   }
 }
 
+async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
+  try {
+    busyTaskId = taskId;
+    launchConfetti(triggerEl);
+
+    const cardEl = triggerEl.closest('.card') as HTMLElement | null;
+    if (cardEl) {
+      cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
+      void cardEl.offsetHeight;
+      cardEl.classList.add('card-leaving');
+    }
+
+    const [res] = await Promise.all([
+      callTool('update_todo_meta', {
+        todoPath: board?.todoPath,
+        energy: board?.energy,
+        availableTime: board?.availableTime,
+        taskId,
+        done: true,
+      }),
+      new Promise((r) => window.setTimeout(r, 400)),
+    ]);
+
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+    }
+  } catch (err: any) {
+    showToast(`Update failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
+  }
+}
+
 async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) {
   try {
     busyTaskId = taskId;
@@ -512,8 +546,7 @@ function render() {
         const val = Number((el as HTMLElement).dataset.val);
         handleUpdateMeta(id, { imp: val });
       } else if (action === 'toggle-done') {
-        launchConfetti(el as HTMLElement);
-        handleUpdateMeta(id, { done: true });
+        handleCompleteTask(id, el as HTMLElement);
       } else if (action === 'copy-prompt' && task) {
         const lines = [
           `Work on the following prioritized TODO item from \`${board?.todoPath}\`:`,

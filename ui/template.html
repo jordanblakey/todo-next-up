@@ -294,6 +294,19 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, padding 0.26s ease 0.12s, border-width 0.26s ease 0.12s;
+    }
+
+    .card.card-leaving {
+      transform: translateX(28px) scale(0.97);
+      opacity: 0;
+      max-height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-top-width: 0 !important;
+      border-bottom-width: 0 !important;
+      overflow: hidden;
+      pointer-events: none;
     }
 
     .card-linked {
