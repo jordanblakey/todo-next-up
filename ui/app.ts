@@ -264,7 +264,7 @@ async function handleSendConvToChat(task: TaskItem) {
   }
 }
 
-function renderTaskCard(task: TaskItem, rank: number | null) {
+function renderTaskCard(task: TaskItem) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
   const hasConv = Boolean(task.meta.conv);
@@ -275,7 +275,6 @@ function renderTaskCard(task: TaskItem, rank: number | null) {
     <article class="card ${hasConv ? 'card-linked' : ''} ${!task.standardized ? 'card-unstd' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
-          ${rank !== null ? `<span class="rank-badge">#${rank}</span>` : ''}
           <span class="score-pill" title="Priority Score">${task.score} pts</span>
           <span class="section-tag">${esc(task.section)}</span>
           ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
@@ -412,7 +411,7 @@ function render() {
     <main class="list">
       ${items.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
-      : items.map((t, idx) => renderTaskCard(t, activeTab === 'top5' ? idx + 1 : idx + 1)).join('')
+      : items.map((t) => renderTaskCard(t)).join('')
     }
     </main>
   `;
