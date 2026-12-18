@@ -161,16 +161,22 @@ async function handleRebuildAndReload() {
   }
 }
 
+async function animateCardOut(triggerEl: HTMLElement, className: 'card-leaving' | 'card-reopening') {
+  const cardEl = triggerEl.closest('.card') as HTMLElement | null;
+  if (cardEl) {
+    cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
+    void cardEl.offsetHeight;
+    await new Promise<void>((r) => window.requestAnimationFrame(() => {
+      cardEl.classList.add(className);
+      r();
+    }));
+  }
+  await new Promise((r) => window.setTimeout(r, 400));
+}
+
 async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
   try {
     busyTaskId = taskId;
-    const cardEl = triggerEl.closest('.card') as HTMLElement | null;
-    if (cardEl) {
-      cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
-      void cardEl.offsetHeight;
-      cardEl.classList.add('card-reopening');
-    }
-
     const [res] = await Promise.all([
       callTool('update_todo_meta', {
         todoPath: board?.todoPath,
@@ -179,7 +185,7 @@ async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
         taskId,
         done: false,
       }),
-      new Promise((r) => window.setTimeout(r, 380)),
+      animateCardOut(triggerEl, 'card-reopening'),
     ]);
 
     if (res.structuredContent) {
@@ -198,13 +204,6 @@ async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
     busyTaskId = taskId;
     launchConfetti(triggerEl);
 
-    const cardEl = triggerEl.closest('.card') as HTMLElement | null;
-    if (cardEl) {
-      cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
-      void cardEl.offsetHeight;
-      cardEl.classList.add('card-leaving');
-    }
-
     const [res] = await Promise.all([
       callTool('update_todo_meta', {
         todoPath: board?.todoPath,
@@ -213,7 +212,7 @@ async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
         taskId,
         done: true,
       }),
-      new Promise((r) => window.setTimeout(r, 400)),
+      animateCardOut(triggerEl, 'card-leaving'),
     ]);
 
     if (res.structuredContent) {
