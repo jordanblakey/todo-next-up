@@ -32,6 +32,7 @@ interface BoardPayload {
   energy: 'low' | 'medium' | 'high';
   availableTime: '30m' | '2h' | '2h+';
   autoPoll: boolean;
+  autoTriage: boolean;
   unstandardizedCount: number;
   doneCount: number;
   totalOpen: number;
@@ -107,21 +108,23 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   }
 }
 
-async function handleTriage() {
+async function handleToggleAutoTriage() {
+  if (!board) return;
   try {
-    showToast('Triaging TODO.md...', 'info');
-    const res = await callTool('sweep_todo', {
-      todoPath: board?.todoPath,
-      energy: board?.energy,
-      availableTime: board?.availableTime,
+    const next = board.autoTriage === false;
+    const res = await callTool('set_auto_triage', {
+      enabled: next,
+      todoPath: board.todoPath,
+      energy: board.energy,
+      availableTime: board.availableTime,
     });
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
-      showToast('TODO.md triaged & prioritized!', 'ok');
+      showToast(`Auto-Triage ${next ? 'ON' : 'OFF'}`, 'info');
       render();
     }
   } catch (err: any) {
-    showToast(`Triage failed: ${err?.message || err}`, 'err');
+    showToast(`Toggle failed: ${err?.message || err}`, 'err');
   }
 }
 
@@ -413,8 +416,8 @@ function render() {
              </select>`
       : `<code>${esc(board.todoPath)}</code>`
     }
-        <button id="triage-btn" class="btn-primary" title="Triage and standardize TODO.md">
-          Triage
+        <button id="triage-btn" class="${board.autoTriage !== false ? 'btn-primary' : 'btn-secondary'}" title="Toggle automatic triaging & formatting on TODO.md">
+          ${board.autoTriage !== false ? 'Auto-Triage: ON' : 'Auto-Triage: OFF'}
         </button>
       </div>
 
@@ -471,7 +474,7 @@ function render() {
       refreshBoard({ availableTime });
     });
   });
-  document.getElementById('triage-btn')?.addEventListener('click', handleTriage);
+  document.getElementById('triage-btn')?.addEventListener('click', handleToggleAutoTriage);
   document.getElementById('show-more-btn')?.addEventListener('click', () => {
     showAll = !showAll;
     render();

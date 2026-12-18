@@ -37,7 +37,7 @@ async function loadState() {
     const raw = await fs.readFile(STATE_PATH, 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { todoPath: null, energy: 'medium', availableTime: '2h+', autoPoll: true };
+    return { todoPath: null, energy: 'medium', availableTime: '2h+', autoPoll: true, autoTriage: true };
   }
 }
 
@@ -162,12 +162,13 @@ async function getActiveTodoPath(explicitPath) {
   return path.join(process.cwd(), 'TODO.md');
 }
 
-async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = true }) {
+async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep }) {
   const state = await loadState();
   const activeEnergy = ENERGY_LEVELS.includes(energy) ? energy : (state.energy || 'medium');
   const activeTime = TIME_AVAIL_OPTIONS.includes(availableTime)
     ? availableTime
     : (TIME_AVAIL_OPTIONS.includes(state.availableTime) ? state.availableTime : '2h+');
+  const shouldAutoTriage = autoSweep !== undefined ? autoSweep : (state.autoTriage !== false);
   if (energy || availableTime) {
     await saveState({
       ...(energy ? { energy: activeEnergy } : {}),
@@ -178,7 +179,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = 
   const resolvedPath = await getActiveTodoPath(todoPath);
   let parsed = await parseTodoFile(resolvedPath);
 
-  if (autoSweep) {
+  if (shouldAutoTriage) {
     const { changed } = await writeStandardizedTodo(parsed, { standardizeAll: true });
     if (changed) {
       parsed = await parseTodoFile(resolvedPath);
@@ -207,6 +208,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = 
     energy: prioritized.energy,
     availableTime: prioritized.availableTime,
     autoPoll: state.autoPoll !== false,
+    autoTriage: state.autoTriage !== false,
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     totalOpen: prioritized.allOpen.length,
@@ -532,6 +534,37 @@ server.registerTool(
     return {
       content: [{ type: 'text', text: 'Copied to clipboard' }],
       structuredContent: { copied: true },
+    };
+  },
+);
+
+// 10. App-only tool: toggle global auto-triage setting
+server.registerTool(
+  'set_auto_triage',
+  {
+    title: 'Set Auto Triage',
+    description: 'Persists global auto-triage enabled state.',
+    inputSchema: {
+      enabled: z.boolean(),
+      todoPath: z.string().optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args) => {
+    await saveState({ autoTriage: args.enabled });
+    const board = await buildBoardPayload({
+      todoPath: args.todoPath,
+      energy: args.energy,
+      availableTime: args.availableTime,
+      autoSweep: args.enabled,
+    });
+    return {
+      content: [{ type: 'text', text: `Auto-triage ${args.enabled ? 'enabled' : 'disabled'}` }],
+      structuredContent: board,
     };
   },
 );
