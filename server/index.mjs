@@ -230,10 +230,18 @@ async function buildBoardPayload({ todoPath, preset, autoSweep = false }) {
   });
 
   const discoveredPaths = await discoverTodoFiles();
+  let mtimeMs = 0;
+  try {
+    const st = await fs.stat(parsed.filePath);
+    mtimeMs = st.mtimeMs;
+  } catch {
+    // file may not exist yet
+  }
 
   return {
     todoPath: parsed.filePath,
     exists: parsed.exists,
+    mtimeMs,
     discoveredPaths,
     preset: prioritized.preset,
     weights: prioritized.weights,
@@ -623,6 +631,44 @@ server.registerTool(
         css: styleMatch ? styleMatch[1] : null,
         js: scriptMatch ? scriptMatch[1] : null,
       },
+    };
+  },
+);
+
+// 7. App-only tool: lightweight 1s mtime-gated poll
+server.registerTool(
+  'poll_todo',
+  {
+    title: 'Poll TODO.md',
+    description: 'Checks TODO.md mtimeMs and returns updated board only when changed.',
+    inputSchema: {
+      todoPath: z.string().optional(),
+      lastMtimeMs: z.number().optional(),
+      preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args = {}) => {
+    const resolvedPath = await getActiveTodoPath(args.todoPath);
+    let mtimeMs = 0;
+    try {
+      const st = await fs.stat(resolvedPath);
+      mtimeMs = st.mtimeMs;
+    } catch {
+      mtimeMs = 0;
+    }
+    if (args.lastMtimeMs !== undefined && mtimeMs === args.lastMtimeMs) {
+      return {
+        content: [{ type: 'text', text: 'unchanged' }],
+        structuredContent: { changed: false, mtimeMs },
+      };
+    }
+    const board = await buildBoardPayload({ todoPath: resolvedPath, preset: args.preset });
+    return {
+      content: [{ type: 'text', text: 'changed' }],
+      structuredContent: { changed: true, board },
     };
   },
 );

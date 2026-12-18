@@ -36,6 +36,7 @@ interface TaskItem {
 interface BoardPayload {
   todoPath: string;
   exists: boolean;
+  mtimeMs?: number;
   discoveredPaths?: string[];
   preset: 'balanced' | 'quick_wins' | 'high_impact' | 'max_fun';
   unstandardizedCount: number;
@@ -532,6 +533,42 @@ app.onhostcontextchanged = (ctx) => {
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 };
 
+let pollingInFlight = false;
+
+function startPolling() {
+  const prev = (window as any).__TODO_NEXT_POLL__;
+  if (prev) window.clearInterval(prev);
+
+  (window as any).__TODO_NEXT_POLL__ = window.setInterval(async () => {
+    if (
+      pollingInFlight ||
+      !board?.todoPath ||
+      document.visibilityState !== 'visible' ||
+      busyTaskId !== null ||
+      debugOpen
+    ) {
+      return;
+    }
+    pollingInFlight = true;
+    try {
+      const res = await callTool('poll_todo', {
+        todoPath: board.todoPath,
+        lastMtimeMs: board.mtimeMs ?? 0,
+        preset: board.preset,
+      });
+      const sc = res.structuredContent as any;
+      if (sc?.changed && sc.board) {
+        board = sc.board as BoardPayload;
+        render();
+      }
+    } catch {
+      // Ignore transient poll errors
+    } finally {
+      pollingInFlight = false;
+    }
+  }, 1000);
+}
+
 async function init() {
   if (!existingApp) {
     await app.connect();
@@ -539,9 +576,11 @@ async function init() {
     if (ctx?.theme) applyDocumentTheme(ctx.theme);
     if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
     render();
+    startPolling();
   } else {
     render();
     await refreshBoard();
+    startPolling();
     showToast('UI reloaded!', 'ok');
   }
 }
