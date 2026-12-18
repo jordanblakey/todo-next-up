@@ -362,13 +362,23 @@ export async function parseTodoFile(filePath) {
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
   const lines = content.split(/\r?\n/);
 
+  return parseLinesToModel(filePath, exists, eol, lines);
+}
+
+function parseLinesToModel(filePath, exists, eol, lines) {
   let currentSection = 'General';
   const tasks = [];
   let activeTask = null;
   let unstandardizedCount = 0;
+  let titleLine = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+
+    if (i === 0 && /^#\s+/.test(line)) {
+      titleLine = line;
+      continue;
+    }
 
     const headingMatch = line.match(/^##\s+(.+)$/);
     if (headingMatch) {
@@ -443,6 +453,7 @@ export async function parseTodoFile(filePath) {
     filePath,
     exists,
     eol,
+    titleLine,
     lines,
     tasks,
     unstandardizedCount,
@@ -568,19 +579,111 @@ function coerceProseParagraphs(lines) {
   return { lines: out, changed };
 }
 
+const CANONICAL_HEADINGS = {
+  Triage: '## Triage',
+  P0: '## P0 — High Opportunity',
+  P1: '## P1 — High Impact',
+  P2: '## P2 — Polish & Improvements',
+  P3: '## P3 — Strategy / Later',
+  Done: '## Done',
+};
+
 /**
- * Rewrite TODO.md in standard format for tasks (open and done), preserving sections and details.
- * If triageOnly is true, only unstandardized items in a Triage section are coerced & written.
+ * Find existing section heading titles for Triage, P0-P3, and Done so custom subtitles are preserved.
+ */
+function detectExistingCanonicalHeadings(lines) {
+  const headings = { ...CANONICAL_HEADINGS };
+  for (const line of lines) {
+    const m = line.match(/^##\s+(.+)$/);
+    if (!m) continue;
+    const text = m[1].trim();
+    if (/^triage\b/i.test(text)) headings.Triage = `## ${text}`;
+    else if (/^P0\b/i.test(text)) headings.P0 = `## ${text}`;
+    else if (/^P1\b/i.test(text)) headings.P1 = `## ${text}`;
+    else if (/^P2\b/i.test(text)) headings.P2 = `## ${text}`;
+    else if (/^P3\b/i.test(text)) headings.P3 = `## ${text}`;
+    else if (/^done\b/i.test(text)) headings.Done = `## ${text}`;
+  }
+  return headings;
+}
+
+/**
+ * Rebuild TODO.md into canonical order:
+ *   # Title
+ *   ## Triage
+ *   ---
+ *   ## P0 .. ## P3 (all open items slotted by impact)
+ *   ---
+ *   ## Done (all [x] items)
+ */
+function buildCanonicalDocument(parsed) {
+  const headings = detectExistingCanonicalHeadings(parsed.lines);
+  const title = parsed.titleLine || '# TODO';
+
+  const buckets = { P0: [], P1: [], P2: [], P3: [], Done: [] };
+  for (const task of parsed.tasks) {
+    const checkbox = task.done ? '[x]' : '[ ]';
+    const meta = task.done ? { ...task.meta, conv: null } : task.meta;
+    const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
+    const block = [formattedLine, ...task.details.map((d) => `  ${d}`)];
+
+    if (task.done) {
+      buckets.Done.push(...block);
+    } else {
+      const imp = normalizeImpact(meta.impact ?? meta.imp, 'P2');
+      buckets[imp].push(...block);
+    }
+  }
+
+  const out = [title, '', headings.Triage, '', '*(All triage items slotted into P0–P3 below!)*', '', '---', ''];
+
+  for (const tier of ['P0', 'P1', 'P2', 'P3']) {
+    out.push(headings[tier], '');
+    if (buckets[tier].length > 0) {
+      out.push(...buckets[tier], '');
+    } else {
+      out.push(`*(No ${tier} items)*`, '');
+    }
+  }
+
+  out.push('---', '', headings.Done, '');
+  if (buckets.Done.length > 0) {
+    out.push(...buckets.Done);
+  } else {
+    out.push('*(No completed items yet)*');
+  }
+
+  return out;
+}
+
+/**
+ * Rewrite TODO.md in standard format for tasks (open and done).
+ * On full sweep (standardizeAll: true), coerces prose paragraphs and slots all items into
+ * canonical Triage -> P0..P3 -> Done sections.
  */
 export async function writeStandardizedTodo(parsed, { standardizeAll = true, triageOnly = false } = {}) {
+  if (standardizeAll) {
+    const proseRes = coerceProseParagraphs(parsed.lines);
+    const effectiveParsed = proseRes.changed
+      ? parseLinesToModel(parsed.filePath, parsed.exists, parsed.eol, proseRes.lines)
+      : parsed;
+
+    const canonicalLines = buildCanonicalDocument(effectiveParsed);
+    const nextText = canonicalLines.join(effectiveParsed.eol) + effectiveParsed.eol;
+    const prevText = parsed.lines.join(parsed.eol);
+    const changed = nextText.trimEnd() !== prevText.trimEnd() || !parsed.exists;
+
+    if (changed) {
+      await fs.writeFile(parsed.filePath, nextText, 'utf8');
+    }
+    return { changed, filePath: parsed.filePath };
+  }
+
   let newLines = [...parsed.lines];
   let changed = false;
 
   for (const task of parsed.tasks) {
-    const shouldWrite = triageOnly
-      ? !task.standardized && task.inTriage
-      : standardizeAll || task._dirty;
-
+    const shouldWrite = triageOnly ? !task.standardized && task.inTriage : task._dirty;
     if (!shouldWrite) continue;
 
     const checkbox = task.done ? '[x]' : '[ ]';
@@ -588,19 +691,6 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
     const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
     if (newLines[task.lineIndex] !== formattedLine) {
       newLines[task.lineIndex] = formattedLine;
-      changed = true;
-    }
-  }
-
-  if (standardizeAll) {
-    const proseRes = coerceProseParagraphs(newLines);
-    if (proseRes.changed) {
-      newLines = proseRes.lines;
-      changed = true;
-    }
-    const hrRes = ensureCanonicalHorizontalRules(newLines);
-    if (hrRes.changed) {
-      newLines = hrRes.lines;
       changed = true;
     }
   }
