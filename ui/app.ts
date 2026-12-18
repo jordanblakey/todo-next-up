@@ -61,7 +61,6 @@ let board: BoardPayload | null = (window as any).__TODO_NEXT_BOARD__ || null;
 let showAll = false;
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
-let debugOpen = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
 let toastTimer: number | null = null;
 
@@ -389,22 +388,6 @@ function render() {
           <h1 class="title">TODO.md Next</h1>
           <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
-        <div class="header-controls">
-          <div class="debug-wrap">
-            <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug ▾</button>
-            ${debugOpen
-      ? `<div class="debug-menu">
-                    <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild & Reload UI</button>
-                    <button id="debug-autopoll-btn" class="debug-item">${board.autoPoll !== false ? '🔄 Auto-Poll (1s): ON' : '⏸ Auto-Poll (1s): OFF'}</button>
-                    <div class="debug-info">
-                      <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
-                      <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
-                    </div>
-                  </div>`
-      : ''
-    }
-          </div>
-        </div>
       </div>
 
       <div class="subtitle" title="${esc(board.todoPath)}">
@@ -477,26 +460,6 @@ function render() {
   document.getElementById('triage-btn')?.addEventListener('click', handleToggleAutoTriage);
   document.getElementById('show-more-btn')?.addEventListener('click', () => {
     showAll = !showAll;
-    render();
-  });
-  document.getElementById('debug-toggle')?.addEventListener('click', () => {
-    debugOpen = !debugOpen;
-    render();
-  });
-  document.getElementById('debug-rebuild-btn')?.addEventListener('click', handleRebuildAndReload);
-  document.getElementById('debug-autopoll-btn')?.addEventListener('click', async () => {
-    if (!board) return;
-    const next = board.autoPoll === false;
-    const res = await callTool('set_auto_poll', {
-      enabled: next,
-      todoPath: board.todoPath,
-      energy: board.energy,
-      availableTime: board.availableTime,
-    });
-    if (res.structuredContent) {
-      board = res.structuredContent as unknown as BoardPayload;
-    }
-    showToast(`Auto-poll ${next ? 'enabled' : 'disabled'}`, 'info');
     render();
   });
 
@@ -591,8 +554,7 @@ function startPolling() {
       !board?.todoPath ||
       board.autoPoll === false ||
       document.visibilityState !== 'visible' ||
-      busyTaskId !== null ||
-      debugOpen
+      busyTaskId !== null
     ) {
       return;
     }
