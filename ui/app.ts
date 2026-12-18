@@ -41,16 +41,16 @@ interface BoardPayload {
   allOpen: TaskItem[];
 }
 
-const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Med' },
-  { value: 'high', label: 'High' },
+const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string; tip: string }[] = [
+  { value: 'low', label: 'Low', tip: 'Low energy: prioritizes quick wins (XS/S) and higher-Joy tasks' },
+  { value: 'medium', label: 'Med', tip: 'Medium energy: balances Impact, Joy, Energy, and Time fit' },
+  { value: 'high', label: 'High', tip: 'High energy: prioritizes top Impact (P0/P1) and deeper M/L tasks' },
 ];
 
-const TIME_CHIPS: { value: '30m' | '2h' | '2h+'; label: string }[] = [
-  { value: '30m', label: '30m' },
-  { value: '2h', label: '2h' },
-  { value: '2h+', label: '2h+' },
+const TIME_CHIPS: { value: '30m' | '2h' | '2h+'; label: string; tip: string }[] = [
+  { value: '30m', label: '30m', tip: '<= 30m available: boosts quick tasks (<= 30m) and demotes longer ones' },
+  { value: '2h', label: '2h', tip: '<= 2h available: boosts tasks up to 2h and demotes longer ones' },
+  { value: '2h+', label: '2h+', tip: '2h+ deep block: welcomes larger tasks without penalizing quick wins' },
 ];
 
 const existingApp = (window as any).__TODO_NEXT_APP__ as App | undefined;
@@ -317,7 +317,7 @@ function renderTaskCard(task: TaskItem) {
     <article class="card" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
-          <span class="section-tag">${esc(sectionLabel)}</span>
+          <span class="section-tag" title="Section in TODO.md">${esc(sectionLabel)}</span>
         </div>
       </div>
 
@@ -329,14 +329,14 @@ function renderTaskCard(task: TaskItem) {
       ? `<div class="accordion ${isExpanded ? 'accordion-open' : ''}" data-action="toggle-details" data-id="${esc(task.id)}" title="${isExpanded ? 'Click to collapse details' : 'Click to expand details'}">
           <div class="accordion-trigger">
             ${isExpanded
-              ? `<span class="accordion-label">Details (${task.details.length})</span><span class="summary-more">▴</span>`
-              : `<span class="card-summary">${esc(task.summary)}</span><span class="summary-more">${task.details.length > 1 ? `+${task.details.length - 1} more ` : ''}▾</span>`
-            }
+        ? `<span class="accordion-label">Details (${task.details.length})</span><span class="summary-more">▴</span>`
+        : `<span class="card-summary">${esc(task.summary)}</span><span class="summary-more">${task.details.length > 1 ? `+${task.details.length - 1} more ` : ''}▾</span>`
+      }
           </div>
           ${isExpanded
-            ? `<ul class="details-list">${task.details.map((d) => `<li>${formatDetailHtml(d)}</li>`).join('')}</ul>`
-            : ''
-          }
+        ? `<ul class="details-list">${task.details.map((d) => `<li>${formatDetailHtml(d)}</li>`).join('')}</ul>`
+        : ''
+      }
          </div>`
       : task.summary
         ? `<div class="card-summary">${esc(task.summary)}</div>`
@@ -356,13 +356,13 @@ function renderTaskCard(task: TaskItem) {
             ✓ Mark Done
           </button>
           ${canMsg
-            ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+      ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
                 ${isBusy ? 'Sending...' : 'Dive In'}
                </button>`
-            : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Open from a conversation's + menu to Dive In directly, or copy prompt here">
+      : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Open from a conversation's + menu to Dive In directly, or copy prompt here">
                 Copy Prompt
                </button>`
-          }
+    }
         </div>
       </div>
     </article>
@@ -390,34 +390,34 @@ function render() {
         </div>
       </div>
 
-      <div class="subtitle" title="${esc(board.todoPath)}">
+      <div class="subtitle" title="Active TODO.md datastore: ${esc(board.todoPath)}">
         ${board.discoveredPaths && board.discoveredPaths.length > 1
-      ? `<select id="path-select" title="Switch TODO.md">
+      ? `<select id="path-select" title="Switch between discovered TODO.md files in ~/Projects (auto-polls every 1s for edits)">
               ${board.discoveredPaths
         .map((p) => `<option value="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(p)}</option>`)
         .join('')}
              </select>`
       : `<code>${esc(board.todoPath)}</code>`
     }
-        <button id="triage-btn" class="${board.autoTriage !== false ? 'btn-primary' : 'btn-secondary'}" title="Toggle automatic triaging & formatting on TODO.md">
+        <button id="triage-btn" class="${board.autoTriage !== false ? 'btn-primary' : 'btn-secondary'}" title="Auto-Triage (${board.autoTriage !== false ? 'ON' : 'OFF'}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
           ${board.autoTriage !== false ? 'Auto-Triage: ON' : 'Auto-Triage: OFF'}
         </button>
       </div>
 
       <div class="filter-bar">
         <div class="filter-group">
-          <span class="filter-label">Energy</span>
+          <span class="filter-label" title="Filter & rank recommendations by your current energy level">Energy</span>
           <div class="filter-chips">
             ${ENERGY_CHIPS.map(
-      (c) => `<button class="filter-chip ${board!.energy === c.value ? 'filter-chip-active' : ''}" data-energy="${c.value}">${c.label}</button>`,
+      (c) => `<button class="filter-chip ${board!.energy === c.value ? 'filter-chip-active' : ''}" data-energy="${c.value}" title="${esc(c.tip)}">${c.label}</button>`,
     ).join('')}
           </div>
         </div>
         <div class="filter-group">
-          <span class="filter-label">Time</span>
+          <span class="filter-label" title="Filter & rank recommendations by how much time you have available">Time</span>
           <div class="filter-chips">
             ${TIME_CHIPS.map(
-      (c) => `<button class="filter-chip ${board!.availableTime === c.value ? 'filter-chip-active' : ''}" data-time="${c.value}">${c.label}</button>`,
+      (c) => `<button class="filter-chip ${board!.availableTime === c.value ? 'filter-chip-active' : ''}" data-time="${c.value}" title="${esc(c.tip)}">${c.label}</button>`,
     ).join('')}
           </div>
         </div>
@@ -432,7 +432,7 @@ function render() {
       : items.map((t) => renderTaskCard(t)).join('')
     }
       ${hasMore
-      ? `<button id="show-more-btn" class="btn-secondary show-more-btn">
+      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see all remaining ranked open tasks'}">
             ${showAll ? 'Show Top 5 Only ▴' : `Show More (${board.allOpen.length - 5} more) ▾`}
            </button>`
       : ''
