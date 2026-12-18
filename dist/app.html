@@ -494,6 +494,22 @@
       color: #93c5fd;
     }
 
+    .conv-anchor {
+      text-decoration: none;
+    }
+
+    .conv-anchor:hover {
+      text-decoration: underline;
+    }
+
+    .conv-open-btn {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border-radius: 6px;
+      border: 1px solid #3b82f6;
+    }
+
     .pulse {
       width: 7px;
       height: 7px;
@@ -658,14 +674,14 @@ container holding the app. Specify either width or maxWidth, and either height o
       <div class="card-footer">
         ${i?`
             <div class="conv-bar">
-              <span class="conv-badge">
+              <a class="conv-badge conv-anchor" href="conversation://${J(t.meta.conv)}" target="_top" title="Open tracked conversation">
                 <span class="pulse"></span>
                 Tracked: <code>${J(t.meta.conv.slice(0,8))}</code>
                 ${t.convStatus?`(${J(t.convStatus.runState.replace("RUN_STATE_",""))})`:""}
-              </span>
+              </a>
               <div class="conv-btns">
-                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${J(t.meta.conv)}">Copy Link</button>
-                ${o?`<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${J(t.id)}" ${r?"disabled":""}>Reuse in Chat</button>`:""}
+                <a class="btn-primary btn-sm conv-open-btn" href="conversation://${J(t.meta.conv)}" target="_top">Open</a>
+                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${J(t.meta.conv)}">Copy</button>
                 <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${J(t.id)}" title="Unlink conversation" ${r?"disabled":""}>Detach</button>
                 <button class="btn-secondary btn-sm" data-action="toggle-done" data-id="${J(t.id)}" title="Mark done in TODO.md" ${r?"disabled":""}>\u2713 Mark Done</button>
               </div>
