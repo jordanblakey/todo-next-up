@@ -1,31 +1,34 @@
 ---
 name: todo-next-up
 description: >-
-  Convert a workspace TODO.md into a prioritized Next Up panel ranked by effort,
-  implementation time, fun, and importance; sweep and standardize TODO.md; and
-  launch or reuse tracked conversations for top tasks.
+  Convert any workspace TODO.md into a prioritized TODO.md Next panel ranked by
+  energy level, available time, effort, fun, and P0-P3 impact; triage messy
+  action lists into the canonical TODO.md format; and launch or reuse tracked
+  conversations for top tasks.
 ---
 
-# Todo Next Up
+# TODO.md Next
 
-Use the `todo-next-up` MCP server tools whenever the user wants to prioritize `TODO.md`, open the Next Up panel, sweep/standardize `TODO.md`, or start/resume a conversation for a top task.
+Use the `todo-next-up` MCP server tools whenever the user wants to prioritize `TODO.md`, open the **TODO.md Next** panel, triage/standardize a messy `TODO.md`, or start/resume a conversation for a top task.
 
 ## Tools
 
-- `open_next_up`: Opens the interactive **Next Up** MCP App (available in the side pane `+` menu, left sidebar, and inline in chat). Shows the Top 5 tasks and the full task sweep view.
-- `sweep_todo`: Rewrites all items in `TODO.md` (open, `## Triage`, and `[x]` done items) into the standard metadata format, estimating `effort`, `time`, `fun`, and `impact` (`P0`–`P3`) whenever details are absent:
-  `` - [ ] **Task Title** — `todo: [effort:S | time:2h | fun:4 | impact:P1]` ``
-  preserving all headings and nested bullet details. Any unstandardized items in a `## Triage` section are also automatically coerced and estimated on load.
+- `open_next_up`: Opens the interactive **TODO.md Next** MCP App (available in the side pane `+` menu and left sidebar). Auto-triages/sweeps `TODO.md` on load and ranks tasks by the user's current Energy (`low` | `medium` | `high`) and Time (`30m` | `2h` | `2h+`).
+- `sweep_todo`: Triages and standardizes *any* `TODO.md` — even a messy list of plain bullets, numbered items, or unformatted notes in a new repo — into the canonical format.
 - `launch_todo_conversation`: Checks if the selected open task already has a tracked `conv:<id>` in `TODO.md`. If that conversation still exists, it reuses it and returns `[Title](conversation://<id>)`. Otherwise it spawns a new conversation with the task's full context and writes `conv:<id>` back into `TODO.md`.
 
-## Standard Format
+## Canonical Triage & Standard Format Rules
 
-```markdown
-- [ ] **Task Name** — `todo: [effort:S | time:2h | fun:4 | impact:P0 | conv:optional-id]`
-```
+When triaging or rewriting `TODO.md` (whether via `sweep_todo` or directly):
 
-- `effort`: `XS` | `S` | `M` | `L` | `XL`
-- `time`: e.g. `15m`, `30m`, `1h`, `2h`, `4h`, `1d`, `3d`
-- `fun`: `1`–`5`
-- `impact`: `P0` | `P1` | `P2` | `P3`
-- `conv`: optional tracked Antigravity `conversationId` (automatically cleared when the task is checked `[x]` or if the conversation is deleted/archived).
+1. **Always place the `todo:` annotation immediately after `**Title**`** (never at the end of a long inline description):
+   ```markdown
+   - [ ] **Task Title** — `todo: [effort:S | time:2h | fun:4 | impact:P0 | conv:optional-id]`
+   - [x] **Done Task** — `todo: [effort:S | time:2h | fun:3 | impact:P1]` — optional inline summary...
+   ```
+2. **Shoehorn any messy list into this format:**
+   - Convert plain `- item`, `* item`, `1. item`, or `[ ] item` lines into `- [ ] **Title** — \`todo: [...]\`` (bolding the title and preserving any trailing description after the `todo:` tag).
+   - Standardize `[x]` done items too (and omit/clear `conv:` on done items).
+   - Estimate missing `effort` (`XS` | `S` | `M` | `L` | `XL`), `time` (`15m` | `30m` | `1h` | `2h` | `4h` | `1d` | `3d`), `fun` (`1`–`5`), and `impact` (`P0`–`P3`, where `P0` is highest opportunity) whenever absent.
+3. **Canonical section separation:**
+   - Separate `## Triage`, the `## P0`–`## P3` priority area, and `## Done` with `---` horizontal rules.

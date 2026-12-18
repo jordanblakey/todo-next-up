@@ -378,9 +378,9 @@ server.registerTool(
 server.registerTool(
   'sweep_todo',
   {
-    title: 'Sweep & Standardize TODO.md',
+    title: 'Triage & Standardize TODO.md',
     description:
-      'Sweeps TODO.md, estimates missing effort/time/fun/impact (P0-P3) details for every open, triage, and done item when absent, rewrites them into the standard [effort | time | fun | impact] format, and returns the updated Next Up Top 5.',
+      'Triages and standardizes any TODO.md (including messy bulleted, numbered, or unformatted action lists in a new repo): auto-bolds titles, estimates missing effort/time/fun/impact (P0-P3), places `todo: [...]` immediately after **Title** on both open and [x] done items, and separates Triage, P0-P3, and Done with `---` horizontal rules.',
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
       energy: z.enum(['low', 'medium', 'high']).optional(),

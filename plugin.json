@@ -9,7 +9,7 @@
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open TODO.md Next panel",
-    "Sweep TODO.md, estimate missing effort/time/fun/impact for all open, triage, and done items, and show the Top 5",
+    "Triage and standardize this repo's TODO.md into the canonical format",
     "Launch or reuse a conversation for the top TODO.md Next task"
   ]
 }

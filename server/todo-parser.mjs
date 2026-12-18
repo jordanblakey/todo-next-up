@@ -238,7 +238,8 @@ function parseStandardSuffix(body, section) {
 }
 
 /**
- * Format a task line with the `todo: [...]` annotation placed right after **Title** when present.
+ * Format a task line with the `todo: [...]` annotation placed right after **Title**.
+ * If the task is unbolded, automatically bolds the title portion.
  */
 export function formatTaskLine(checkbox, cleanBody, meta) {
   const tag = formatStandardSuffix(meta);
@@ -252,7 +253,15 @@ export function formatTaskLine(checkbox, cleanBody, meta) {
     }
     return `- ${checkbox} ${titlePart} — ${tag}`;
   }
-  return `- ${checkbox} ${cleanBody} — ${tag}`;
+
+  // Unbolded messy item: split on " — ", " - ", or ": " if present, otherwise bold the whole line
+  const sepMatch = cleanBody.match(/^(.+?)(?:\s+[—–-]\s+|:\s+)(.+)$/);
+  if (sepMatch) {
+    const titlePart = `**${sepMatch[1].trim()}**`;
+    const rest = sepMatch[2].trim();
+    return `- ${checkbox} ${titlePart} — ${tag} — ${rest}`;
+  }
+  return `- ${checkbox} **${cleanBody.trim()}** — ${tag}`;
 }
 
 /**
@@ -368,8 +377,8 @@ export async function parseTodoFile(filePath) {
       continue;
     }
 
-    const taskMatch = line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
-    const plainBulletMatch = !taskMatch ? line.match(/^[-*]\s+(.+)$/) : null;
+    const taskMatch = line.match(/^(?:[-*]|\d+\.)\s+\[([ xX])\]\s+(.+)$/);
+    const plainBulletMatch = !taskMatch ? line.match(/^(?:[-*]|\d+\.)\s+(.+)$/) : null;
     if (taskMatch || plainBulletMatch) {
       const done = taskMatch ? taskMatch[1].toLowerCase() === 'x' : false;
       const rawBody = (taskMatch ? taskMatch[2] : plainBulletMatch[1]).trim();
