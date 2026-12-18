@@ -145,16 +145,21 @@ async function handleRebuildAndReload() {
     }
     if (sc?.js) {
       (window as any).__TODO_NEXT_BOARD__ = board;
+      const prevSeq = Number((window as any).__TODO_NEXT_HOT_SEQ__ || 0);
       document.querySelectorAll('script[data-hot]').forEach((s) => s.remove());
       const s = document.createElement('script');
       s.type = 'module';
       s.dataset.hot = '1';
       s.textContent = sc.js;
       document.body.appendChild(s);
-      return;
+      // Give module script a tick to execute; if CSP blocked it, fall back cleanly
+      await new Promise((r) => window.setTimeout(r, 60));
+      if (Number((window as any).__TODO_NEXT_HOT_SEQ__ || 0) > prevSeq) {
+        return;
+      }
     }
     await refreshBoard();
-    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B)`, 'ok');
+    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B) — reopen tab for JS changes`, 'ok');
   } catch (err: any) {
     showToast(`UI rebuild failed: ${err?.message || err}`, 'err');
   }
@@ -597,6 +602,7 @@ function startPolling() {
 }
 
 async function init() {
+  (window as any).__TODO_NEXT_HOT_SEQ__ = Number((window as any).__TODO_NEXT_HOT_SEQ__ || 0) + 1;
   if (!existingApp) {
     await app.connect();
     const ctx = app.getHostContext();
