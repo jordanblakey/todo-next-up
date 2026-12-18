@@ -579,7 +579,7 @@ container holding the app. Specify either width or maxWidth, and either height o
             ${n?`<span class="accordion-label">Details (${t.details.length})</span><span class="summary-more">\u25B4</span>`:`<span class="card-summary">${B(t.summary)}</span><span class="summary-more">${t.details.length>1?`+${t.details.length-1} more `:""}\u25BE</span>`}
           </div>
           ${n?`<ul class="details-list">${t.details.map(l=>`<li>${kh(l)}</li>`).join("")}</ul>`:""}
-         </div>`:""}
+         </div>`:t.summary?`<div class="card-summary">${B(t.summary)}</div>`:""}
 
       <div class="chips-row">
         <span class="chip chip-effort">Effort: <strong>${B(t.meta.effort)}</strong></span>

@@ -317,7 +317,9 @@ function renderTaskCard(task: TaskItem) {
             : ''
           }
          </div>`
-      : ''
+      : task.summary
+        ? `<div class="card-summary">${esc(task.summary)}</div>`
+        : ''
     }
 
       <div class="chips-row">

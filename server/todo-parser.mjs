@@ -254,16 +254,27 @@ function makeTaskId(section, title) {
 }
 
 /**
- * Build a plain-text 1-line preview from a task's first detail line (truncated by UI CSS).
+ * Build a plain-text 1-line preview from a task's first detail line or inline description.
  */
-function buildTaskSummary(details) {
-  if (!details || details.length === 0) return '';
-  return details[0]
-    .replace(/^([-*]|\d+\.)\s+/, '')
+function buildTaskSummary(details, cleanBody = '', title = '') {
+  if (details && details.length > 0) {
+    return details[0]
+      .replace(/^([-*]|\d+\.)\s+/, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  const plain = String(cleanBody || '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
+  if (plain && title && plain.startsWith(title)) {
+    const rest = plain.slice(title.length).replace(/^[\s:—–-]+/, '').trim();
+    if (rest) return rest;
+  }
+  return '';
 }
 
 /**
@@ -322,9 +333,10 @@ export async function parseTodoFile(filePath) {
     }
 
     const taskMatch = line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
-    if (taskMatch) {
-      const done = taskMatch[1].toLowerCase() === 'x';
-      const rawBody = taskMatch[2].trim();
+    const plainBulletMatch = !taskMatch ? line.match(/^[-*]\s+(.+)$/) : null;
+    if (taskMatch || plainBulletMatch) {
+      const done = taskMatch ? taskMatch[1].toLowerCase() === 'x' : false;
+      const rawBody = (taskMatch ? taskMatch[2] : plainBulletMatch[1]).trim();
 
       let parsed = parseStandardSuffix(rawBody, currentSection);
       let standardized = Boolean(parsed);
@@ -375,7 +387,7 @@ export async function parseTodoFile(filePath) {
     if (task.done && task.meta.conv) {
       task.meta.conv = null;
     }
-    task.summary = buildTaskSummary(task.details);
+    task.summary = buildTaskSummary(task.details, task.cleanBody, task.title);
   }
 
   // Recompute unstandardizedCount including done items that aren't in standard format
