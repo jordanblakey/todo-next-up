@@ -324,6 +324,29 @@
       pointer-events: none;
     }
 
+    .card.card-entering {
+      transform: translateX(-28px) scale(0.97);
+      opacity: 0;
+      max-height: 0;
+      margin-bottom: -10px;
+      padding-top: 0;
+      padding-bottom: 0;
+      border-top-width: 0;
+      border-bottom-width: 0;
+      overflow: hidden;
+    }
+
+    .card.card-entering.card-entering-active {
+      transform: translateX(0) scale(1);
+      opacity: 1;
+      margin-bottom: 0;
+      padding-top: 12px;
+      padding-bottom: 12px;
+      border-top-width: 1px;
+      border-bottom-width: 1px;
+      transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.22s ease, border-width 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, opacity 0.22s ease 0.1s;
+    }
+
     .card.card-done {
       opacity: 0.65;
     }

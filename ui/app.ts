@@ -190,12 +190,30 @@ async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
 
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
+      enteringTaskId = taskId;
     }
   } catch (err: any) {
     showToast(`Reopen failed: ${err?.message || err}`, 'err');
   } finally {
     busyTaskId = null;
     render();
+    if (enteringTaskId === taskId) {
+      const enteredEl = document.querySelector(`.card-entering[data-task-id="${CSS.escape(taskId)}"]`) as HTMLElement | null;
+      if (enteredEl) {
+        const targetH = enteredEl.scrollHeight + 26;
+        window.requestAnimationFrame(() => {
+          enteredEl.style.maxHeight = `${targetH}px`;
+          enteredEl.classList.add('card-entering-active');
+        });
+        window.setTimeout(() => {
+          enteredEl.classList.remove('card-entering', 'card-entering-active');
+          enteredEl.style.maxHeight = '';
+          if (enteringTaskId === taskId) enteringTaskId = null;
+        }, 380);
+      } else {
+        enteringTaskId = null;
+      }
+    }
   }
 }
 
@@ -381,7 +399,7 @@ function renderTaskCard(task: TaskItem) {
   const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
-    <article class="card ${task.done ? 'card-done' : ''}" data-task-id="${esc(task.id)}">
+    <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
           <span class="section-tag" title="Section in TODO.md">${esc(sectionLabel)}</span>
