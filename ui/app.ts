@@ -413,6 +413,7 @@ function render() {
     ).join('')}
           </div>
         </div>
+        <div class="filter-divider"></div>
         <div class="filter-group">
           <span class="filter-label" title="Filter & rank recommendations by how much time you have available">Time</span>
           <div class="filter-chips">
