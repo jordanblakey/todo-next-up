@@ -14,7 +14,7 @@ const IMPACT_SCORE = {
 };
 
 export const ENERGY_LEVELS = ['low', 'medium', 'high'];
-export const TIME_AVAIL_OPTIONS = ['15m', '30m', '1h', '2h', '4h', 'any'];
+export const TIME_AVAIL_OPTIONS = ['30m', '2h', '2h+'];
 
 function getImpactScore(meta) {
   if (meta.impact && IMPACT_SCORE[meta.impact] !== undefined) {
@@ -43,7 +43,7 @@ export function parseTimeMinutes(timeStr) {
 /**
  * Compute recommendation score (0..100) tailored to the user's current energy and time available.
  */
-export function scoreTask(task, { energy = 'medium', availableTime = 'any' } = {}) {
+export function scoreTask(task, { energy = 'medium', availableTime = '2h+' } = {}) {
   const { effort, time, fun } = task.meta;
   const imp = getImpactScore(task.meta); // 2..5
   const effortNum = EFFORT_LEVEL[effort] ?? 3; // 1..5
@@ -74,10 +74,9 @@ export function scoreTask(task, { energy = 'medium', availableTime = 'any' } = {
   // Time-available fit (1..5)
   let timeFit = 4;
   let fitsTime = true;
-  if (availableTime && availableTime !== 'any') {
+  if (availableTime === '30m' || availableTime === '2h') {
     const availMinutes = parseTimeMinutes(availableTime);
     if (taskMinutes <= availMinutes) {
-      // Fits cleanly; tasks closer to using the available window get a slight sweet-spot bonus
       const ratio = taskMinutes / availMinutes;
       timeFit = ratio >= 0.4 ? 5 : 4.3;
     } else {
@@ -86,11 +85,11 @@ export function scoreTask(task, { energy = 'medium', availableTime = 'any' } = {
       timeFit = overRatio <= 1.5 ? 2 : 1;
     }
   } else {
-    // No time cap: mild preference for shorter tasks
-    timeFit = taskMinutes <= 60 ? 4.5 : taskMinutes <= 240 ? 3.5 : 2.5;
+    // 2h+ block: deep work welcome; slight sweet spot for 2h+ tasks without penalizing quick wins
+    timeFit = taskMinutes >= 120 ? 4.5 : 3.8;
   }
 
-  const wTime = availableTime && availableTime !== 'any' ? 0.30 : 0.12;
+  const wTime = availableTime === '30m' || availableTime === '2h' ? 0.30 : 0.12;
   const totalW = wImp + wFun + wEffort + wTime;
 
   let raw =
@@ -118,7 +117,7 @@ export function scoreTask(task, { energy = 'medium', availableTime = 'any' } = {
 /**
  * Return open tasks ranked by recommendation score for the user's energy & available time.
  */
-export function prioritizeTasks(tasks, { energy = 'medium', availableTime = 'any' } = {}) {
+export function prioritizeTasks(tasks, { energy = 'medium', availableTime = '2h+' } = {}) {
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done);
 

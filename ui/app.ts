@@ -39,7 +39,7 @@ interface BoardPayload {
   mtimeMs?: number;
   discoveredPaths?: string[];
   energy: 'low' | 'medium' | 'high';
-  availableTime: '15m' | '30m' | '1h' | '2h' | '4h' | 'any';
+  availableTime: '30m' | '2h' | '2h+';
   unstandardizedCount: number;
   doneCount: number;
   totalOpen: number;
@@ -54,13 +54,10 @@ const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string }[] = [
   { value: 'high', label: 'High' },
 ];
 
-const TIME_CHIPS: { value: '15m' | '30m' | '1h' | '2h' | '4h' | 'any'; label: string }[] = [
-  { value: '15m', label: '15m' },
-  { value: '30m', label: '30m' },
-  { value: '1h', label: '1h' },
-  { value: '2h', label: '2h' },
-  { value: '4h', label: '4h' },
-  { value: 'any', label: 'Any' },
+const TIME_CHIPS: { value: '30m' | '2h' | '2h+'; label: string }[] = [
+  { value: '30m', label: '<= 30m' },
+  { value: '2h', label: '<= 2h' },
+  { value: '2h+', label: '2h+' },
 ];
 
 const existingApp = (window as any).__TODO_NEXT_APP__ as App | undefined;

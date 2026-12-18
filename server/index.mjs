@@ -42,7 +42,7 @@ async function loadState() {
     const raw = await fs.readFile(STATE_PATH, 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { todoPath: null, energy: 'medium', availableTime: 'any' };
+    return { todoPath: null, energy: 'medium', availableTime: '2h+' };
   }
 }
 
@@ -203,7 +203,9 @@ async function syncTrackedConversations(parsed) {
 async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep = true }) {
   const state = await loadState();
   const activeEnergy = ENERGY_LEVELS.includes(energy) ? energy : (state.energy || 'medium');
-  const activeTime = TIME_AVAIL_OPTIONS.includes(availableTime) ? availableTime : (state.availableTime || 'any');
+  const activeTime = TIME_AVAIL_OPTIONS.includes(availableTime)
+    ? availableTime
+    : (TIME_AVAIL_OPTIONS.includes(state.availableTime) ? state.availableTime : '2h+');
   if (energy || availableTime) {
     await saveState({
       ...(energy ? { energy: activeEnergy } : {}),
@@ -345,7 +347,7 @@ server.registerTool(
         .optional()
         .describe('Current energy level'),
       availableTime: z
-        .enum(['15m', '30m', '1h', '2h', '4h', 'any'])
+        .enum(['30m', '2h', '2h+'])
         .optional()
         .describe('Time available to work'),
       autoSweep: z
@@ -382,7 +384,7 @@ server.registerTool(
     inputSchema: {
       todoPath: z.string().optional().describe('Optional path to TODO.md'),
       energy: z.enum(['low', 'medium', 'high']).optional(),
-      availableTime: z.enum(['15m', '30m', '1h', '2h', '4h', 'any']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
     },
     _meta: {
       ui: { resourceUri: APP_URI, visibility: ['model', 'app'] },
@@ -667,7 +669,7 @@ server.registerTool(
       todoPath: z.string().optional(),
       lastMtimeMs: z.number().optional(),
       energy: z.enum(['low', 'medium', 'high']).optional(),
-      availableTime: z.enum(['15m', '30m', '1h', '2h', '4h', 'any']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
     },
     _meta: {
       ui: { visibility: ['app'] },
