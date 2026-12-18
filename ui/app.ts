@@ -59,7 +59,7 @@ const app = existingApp || new App({ name: 'TODO.md Next', version: '1.0.0' }, {
 (window as any).__TODO_NEXT_APP__ = app;
 
 let board: BoardPayload | null = (window as any).__TODO_NEXT_BOARD__ || null;
-let activeTab: 'top5' | 'all' = 'top5';
+let showAll = false;
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
 let debugOpen = false;
@@ -443,7 +443,10 @@ function render() {
     refreshBoard({ preset });
   });
   document.getElementById('triage-btn')?.addEventListener('click', handleTriage);
-  document.getElementById('refresh-btn')?.addEventListener('click', () => refreshBoard());
+  document.getElementById('show-more-btn')?.addEventListener('click', () => {
+    showAll = !showAll;
+    render();
+  });
   document.getElementById('debug-toggle')?.addEventListener('click', () => {
     debugOpen = !debugOpen;
     render();
@@ -453,13 +456,6 @@ function render() {
     debugOpen = false;
     await refreshBoard();
     showToast('Refreshed TODO.md', 'ok');
-  });
-
-  root.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTab = (btn as HTMLElement).dataset.tab as 'top5' | 'all';
-      render();
-    });
   });
 
   // Wire task actions

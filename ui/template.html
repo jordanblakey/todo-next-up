@@ -37,20 +37,41 @@
       flex-wrap: wrap;
     }
 
+    .header-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
     .title {
       margin: 0;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 700;
+    }
+
+    .stats {
+      font-size: 11px;
+      color: var(--color-text-secondary, #9b9ba7);
     }
 
     .subtitle {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
       font-size: 11px;
       color: var(--color-text-secondary, #9b9ba7);
-      margin-top: 2px;
+    }
+
+    .subtitle select {
+      width: 100%;
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+
+    .show-more-btn {
+      width: 100%;
+      padding: 8px 12px;
+      font-weight: 600;
+      text-align: center;
     }
 
     .subtitle code {
