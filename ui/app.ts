@@ -344,22 +344,22 @@ function renderTaskCard(task: TaskItem) {
     }
 
       <div class="chips-row">
-        <span class="chip chip-tier-${joyTier}">Joy: <strong>${joy}/5</strong></span>
-        <span class="chip chip-tier-${esc(impact.toLowerCase())}">Impact: <strong>${esc(impact)}</strong></span>
-        <span class="chip chip-energy">Energy: <strong>${esc(task.meta.effort)}</strong></span>
-        <span class="chip chip-time">Time: <strong>${esc(task.meta.time)}</strong></span>
+        <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">Joy: <strong>${joy}/5</strong></span>
+        <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">Impact: <strong>${esc(impact)}</strong></span>
+        <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">Energy: <strong>${esc(task.meta.effort)}</strong></span>
+        <span class="chip chip-time" title="Estimated implementation time for this task.">Time: <strong>${esc(task.meta.time)}</strong></span>
       </div>
 
       <div class="card-footer">
         <div class="footer-actions">
-          <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
+          <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
             ✓ Mark Done
           </button>
           ${canMsg
-      ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+      ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
                 ${isBusy ? 'Sending...' : 'Dive In'}
                </button>`
-      : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Open from a conversation's + menu to Dive In directly, or copy prompt here">
+      : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                 Copy Prompt
                </button>`
     }
