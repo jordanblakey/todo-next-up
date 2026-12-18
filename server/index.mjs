@@ -214,6 +214,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep })
     totalOpen: prioritized.allOpen.length,
     top5: prioritized.top5,
     allOpen: prioritized.allOpen,
+    doneTasks: prioritized.doneTasks,
   };
 }
 

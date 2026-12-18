@@ -350,7 +350,7 @@ function renderTaskCard(task: TaskItem) {
   const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
-    <article class="card" data-task-id="${esc(task.id)}">
+    <article class="card ${task.done ? 'card-done' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
           <span class="section-tag" title="Section in TODO.md">${esc(sectionLabel)}</span>
@@ -388,16 +388,21 @@ function renderTaskCard(task: TaskItem) {
 
       <div class="card-footer">
         <div class="footer-actions">
-          <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
-            ✓ Mark Done
-          </button>
-          ${canMsg
-      ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
-                ${isBusy ? 'Sending...' : 'Dive In'}
+          ${task.done
+      ? `<button class="btn-secondary" data-action="reopen-task" data-id="${esc(task.id)}" title="Reopen this task ([ ]) in TODO.md" ${isBusy ? 'disabled' : ''}>
+                ↺ Reopen
                </button>`
-      : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
-                Copy Prompt
-               </button>`
+      : `<button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
+                ✓ Mark Done
+               </button>
+               ${canMsg
+          ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+                     ${isBusy ? 'Sending...' : 'Dive In'}
+                    </button>`
+          : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
+                     Copy Prompt
+                    </button>`
+        }`
     }
         </div>
       </div>
