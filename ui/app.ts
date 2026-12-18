@@ -108,23 +108,6 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   }
 }
 
-async function handleRebuildAndReload() {
-  try {
-    debugOpen = false;
-    showToast('Rebuilding UI...', 'info');
-    const res = await callTool('debug_rebuild_ui', {});
-    const sc = res.structuredContent as any;
-    if (sc?.css) {
-      const styleEl = document.querySelector('style');
-      if (styleEl) styleEl.textContent = sc.css;
-    }
-    await refreshBoard();
-    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B) — reopen tab for JS changes`, 'ok');
-  } catch (err: any) {
-    showToast(`UI rebuild failed: ${err?.message || err}`, 'err');
-  }
-}
-
 async function handleToggleAutoTriage() {
   if (!board) return;
   try {
