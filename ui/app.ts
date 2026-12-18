@@ -62,6 +62,7 @@ let board: BoardPayload | null = (window as any).__TODO_NEXT_BOARD__ || null;
 let showAll = false;
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
+let enteringTaskId: string | null = null;
 let debugOpen = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
 let toastTimer: number | null = null;
