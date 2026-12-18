@@ -108,20 +108,20 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   }
 }
 
-async function handleSweep() {
+async function handleTriage() {
   try {
-    showToast('Sweeping & standardizing TODO.md...', 'info');
+    showToast('Triaging TODO.md...', 'info');
     const res = await callTool('sweep_todo', {
       todoPath: board?.todoPath,
       preset: board?.preset,
     });
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
-      showToast('TODO.md standardized & prioritized!', 'ok');
+      showToast('TODO.md triaged & prioritized!', 'ok');
       render();
     }
   } catch (err: any) {
-    showToast(`Sweep failed: ${err?.message || err}`, 'err');
+    showToast(`Triage failed: ${err?.message || err}`, 'err');
   }
 }
 
@@ -288,11 +288,10 @@ function renderTaskCard(task: TaskItem) {
   const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
-    <article class="card ${hasConv ? 'card-linked' : ''} ${!task.standardized ? 'card-unstd' : ''}" data-task-id="${esc(task.id)}">
+    <article class="card ${hasConv ? 'card-linked' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
           <span class="section-tag">${esc(sectionLabel)}</span>
-          ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
         </div>
       </div>
 
@@ -392,8 +391,8 @@ function render() {
       .map(([k, label]) => `<option value="${k}" ${board!.preset === k ? 'selected' : ''}>${label}</option>`)
       .join('')}
           </select>
-          <button id="sweep-btn" class="btn-secondary">
-            Sweep TODO.md ${board.unstandardizedCount > 0 ? `<span class="badge-warn">${board.unstandardizedCount}</span>` : ''}
+          <button id="triage-btn" class="btn-secondary" title="Re-triage and standardize TODO.md">
+            Triage
           </button>
           <button id="refresh-btn" class="btn-ghost" title="Reload TODO.md">↻</button>
           <div class="debug-wrap">
@@ -443,7 +442,7 @@ function render() {
     const preset = (e.target as HTMLSelectElement).value;
     refreshBoard({ preset });
   });
-  document.getElementById('sweep-btn')?.addEventListener('click', handleSweep);
+  document.getElementById('triage-btn')?.addEventListener('click', handleTriage);
   document.getElementById('refresh-btn')?.addEventListener('click', () => refreshBoard());
   document.getElementById('debug-toggle')?.addEventListener('click', () => {
     debugOpen = !debugOpen;

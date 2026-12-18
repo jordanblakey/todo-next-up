@@ -200,7 +200,7 @@ async function syncTrackedConversations(parsed) {
   return statuses;
 }
 
-async function buildBoardPayload({ todoPath, preset, autoSweep = false }) {
+async function buildBoardPayload({ todoPath, preset, autoSweep = true }) {
   const state = await loadState();
   const activePreset = preset || state.preset || 'balanced';
   if (preset) {
@@ -210,12 +210,8 @@ async function buildBoardPayload({ todoPath, preset, autoSweep = false }) {
   const resolvedPath = await getActiveTodoPath(todoPath);
   let parsed = await parseTodoFile(resolvedPath);
 
-  if (autoSweep && parsed.unstandardizedCount > 0) {
-    await writeStandardizedTodo(parsed, { standardizeAll: true });
-    parsed = await parseTodoFile(resolvedPath);
-  } else {
-    // Always automatically coerce unstandardized Triage items and estimate their metadata
-    const { changed } = await writeStandardizedTodo(parsed, { standardizeAll: false, triageOnly: true });
+  if (autoSweep) {
+    const { changed } = await writeStandardizedTodo(parsed, { standardizeAll: true });
     if (changed) {
       parsed = await parseTodoFile(resolvedPath);
     }
