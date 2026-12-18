@@ -189,15 +189,33 @@ function parseLegacySuffix(body, section) {
 }
 
 /**
- * Parse standard `todo: [effort:S | time:2h | fun:3 | impact:P0 | conv:abc]` suffix.
+ * Parse standard `todo: [effort:S | time:2h | fun:3 | impact:P0 | conv:abc]` tag
+ * whether placed right after **Title** or at the end of the line.
  */
 function parseStandardSuffix(body, section) {
-  const stdRe = /\s*[—–-]{1,2}\s*`todo:\s*\[([^\]]+)\]`\s*$/;
-  const match = body.match(stdRe);
-  if (!match) return null;
+  let cleanBody = null;
+  let tagContent = null;
 
-  const cleanBody = body.slice(0, match.index).trim();
-  const pairs = match[1].split('|').map((p) => p.trim()).filter(Boolean);
+  // 1. Tag right after **Title**: "**Title** — `todo: [...]` — rest" or "**Title** — `todo: [...]`: rest"
+  const afterTitleRe = /^(\*\*[^*]+\*\*)(?:\s*[—–-]{1,2}\s*|\s+)`todo:\s*\[([^\]]+)\]`(.*)$/;
+  const m1 = body.match(afterTitleRe);
+  if (m1) {
+    tagContent = m1[2];
+    const rest = m1[3].trim();
+    cleanBody = rest ? `${m1[1].trim()} ${rest}` : m1[1].trim();
+  } else {
+    // 2. Tag at end of line: "... — `todo: [...]`"
+    const endRe = /\s*[—–-]{1,2}\s*`todo:\s*\[([^\]]+)\]`\s*$/;
+    const m2 = body.match(endRe);
+    if (m2) {
+      cleanBody = body.slice(0, m2.index).trim();
+      tagContent = m2[1];
+    }
+  }
+
+  if (!tagContent) return null;
+
+  const pairs = tagContent.split('|').map((p) => p.trim()).filter(Boolean);
   const raw = {};
   for (const pair of pairs) {
     const idx = pair.indexOf(':');
@@ -217,6 +235,24 @@ function parseStandardSuffix(body, section) {
     cleanBody,
     meta: { effort, time, fun, impact, conv },
   };
+}
+
+/**
+ * Format a task line with the `todo: [...]` annotation placed right after **Title** when present.
+ */
+export function formatTaskLine(checkbox, cleanBody, meta) {
+  const tag = formatStandardSuffix(meta);
+  const boldSplit = cleanBody.match(/^(\*\*[^*]+\*\*)(.*)$/);
+  if (boldSplit) {
+    const titlePart = boldSplit[1].trim();
+    const rest = boldSplit[2].trim();
+    if (rest) {
+      const normalizedRest = /^[—–:-]/.test(rest) ? rest : `— ${rest}`;
+      return `- ${checkbox} ${titlePart} — ${tag} ${normalizedRest}`;
+    }
+    return `- ${checkbox} ${titlePart} — ${tag}`;
+  }
+  return `- ${checkbox} ${cleanBody} — ${tag}`;
 }
 
 /**
@@ -472,7 +508,7 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
 
     const checkbox = task.done ? '[x]' : '[ ]';
     const meta = task.done ? { ...task.meta, conv: null } : task.meta;
-    const formattedLine = `- ${checkbox} ${task.cleanBody} — ${formatStandardSuffix(meta)}`;
+    const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
     if (newLines[task.lineIndex] !== formattedLine) {
       newLines[task.lineIndex] = formattedLine;
       changed = true;

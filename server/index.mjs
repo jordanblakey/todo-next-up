@@ -14,7 +14,7 @@ import {
   normalizeTime,
   normalizeImpact,
   clampRating,
-  formatStandardSuffix,
+  formatTaskLine,
 } from './todo-parser.mjs';
 import { prioritizeTasks, ENERGY_LEVELS, TIME_AVAIL_OPTIONS } from './prioritizer.mjs';
 import {
@@ -451,7 +451,7 @@ server.registerTool(
         // Clear tracked conversation when task is completed
         task.meta.conv = null;
       }
-      parsed.lines[task.lineIndex] = `- ${checkbox} ${task.cleanBody} — ${formatStandardSuffix(task.meta)}`;
+      parsed.lines[task.lineIndex] = formatTaskLine(checkbox, task.cleanBody, task.meta);
       await fs.writeFile(parsed.filePath, parsed.lines.join(parsed.eol), 'utf8');
     } else {
       task._dirty = true;
