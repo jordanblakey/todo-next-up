@@ -361,7 +361,7 @@ function renderTaskCard(task: TaskItem) {
       : `
             <div class="footer-actions">
               <button class="btn-primary" data-action="launch-conv" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
-                ${isBusy ? 'Launching...' : 'Start in New Conversation'}
+                ${isBusy ? 'Diving in...' : 'Dive In'}
               </button>
               <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
                 ✓ Mark Done
