@@ -386,7 +386,6 @@ function render() {
             ${debugOpen
       ? `<div class="debug-menu">
                     <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild & Reload UI</button>
-                    <button id="debug-refresh-btn" class="debug-item">↻ Refresh View & TODO.md</button>
                     <button id="debug-autopoll-btn" class="debug-item">${board.autoPoll !== false ? '🔄 Auto-Poll (1s): ON' : '⏸ Auto-Poll (1s): OFF'}</button>
                     <div class="debug-info">
                       <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
