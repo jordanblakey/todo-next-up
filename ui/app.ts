@@ -366,24 +366,15 @@ function render() {
     return;
   }
 
-  const items = activeTab === 'top5' ? board.top5 : board.allOpen;
+  const hasMore = board.allOpen.length > 5;
+  const items = showAll ? board.allOpen : board.top5;
 
   root.innerHTML = `
     <header class="header">
       <div class="header-row">
-        <div>
+        <div class="header-title-wrap">
           <h1 class="title">TODO.md Next</h1>
-          <div class="subtitle" title="${esc(board.todoPath)}">
-            ${board.discoveredPaths && board.discoveredPaths.length > 1
-      ? `<select id="path-select" title="Switch TODO.md">
-                    ${board.discoveredPaths
-        .map((p) => `<option value="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(p)}</option>`)
-        .join('')}
-                   </select>`
-      : `<code>${esc(board.todoPath)}</code>`
-    }
-            <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
-          </div>
+          <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
         <div class="header-controls">
           <select id="preset-select" title="Prioritization preset">
@@ -394,7 +385,6 @@ function render() {
           <button id="triage-btn" class="btn-secondary" title="Re-triage and standardize TODO.md">
             Triage
           </button>
-          <button id="refresh-btn" class="btn-ghost" title="Reload TODO.md">↻</button>
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug ▾</button>
             ${debugOpen
@@ -404,7 +394,6 @@ function render() {
                     <div class="debug-info">
                       <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
                       <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
-                      <div>Unswept: <strong>${board.unstandardizedCount}</strong></div>
                     </div>
                   </div>`
       : ''
@@ -413,13 +402,15 @@ function render() {
         </div>
       </div>
 
-      <div class="tabs">
-        <button class="tab ${activeTab === 'top5' ? 'tab-active' : ''}" data-tab="top5">
-          Top 5 Next Up
-        </button>
-        <button class="tab ${activeTab === 'all' ? 'tab-active' : ''}" data-tab="all">
-          All Open (${board.totalOpen})
-        </button>
+      <div class="subtitle" title="${esc(board.todoPath)}">
+        ${board.discoveredPaths && board.discoveredPaths.length > 1
+      ? `<select id="path-select" title="Switch TODO.md">
+              ${board.discoveredPaths
+        .map((p) => `<option value="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(p)}</option>`)
+        .join('')}
+             </select>`
+      : `<code>${esc(board.todoPath)}</code>`
+    }
       </div>
     </header>
 
@@ -429,6 +420,12 @@ function render() {
       ${items.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
       : items.map((t) => renderTaskCard(t)).join('')
+    }
+      ${hasMore
+      ? `<button id="show-more-btn" class="btn-secondary show-more-btn">
+            ${showAll ? 'Show Top 5 Only ▴' : `Show More (${board.allOpen.length - 5} more) ▾`}
+           </button>`
+      : ''
     }
     </main>
   `;
