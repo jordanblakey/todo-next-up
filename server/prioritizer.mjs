@@ -141,6 +141,7 @@ export function prioritizeTasks(tasks, { energy = 'medium', availableTime = '2h+
   return {
     top5: ranked.slice(0, 5),
     allOpen: ranked,
+    doneTasks: done,
     doneCount: done.length,
     energy,
     availableTime,

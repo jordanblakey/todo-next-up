@@ -294,19 +294,49 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, padding 0.26s ease 0.12s, border-width 0.26s ease 0.12s;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, margin-bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, padding 0.26s ease 0.12s, border-width 0.26s ease 0.12s;
     }
 
     .card.card-leaving {
       transform: translateX(28px) scale(0.97);
       opacity: 0;
       max-height: 0 !important;
+      margin-bottom: -10px !important;
       padding-top: 0 !important;
       padding-bottom: 0 !important;
       border-top-width: 0 !important;
       border-bottom-width: 0 !important;
       overflow: hidden;
       pointer-events: none;
+    }
+
+    .card.card-done {
+      opacity: 0.65;
+    }
+
+    .card.card-done .card-title {
+      text-decoration: line-through;
+      color: var(--color-text-secondary, #9b9ba7);
+    }
+
+    .done-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-text-secondary, #9b9ba7);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .done-divider::before,
+    .done-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--color-border-primary, #2c2c38);
     }
 
     .card-linked {

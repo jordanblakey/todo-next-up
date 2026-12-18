@@ -39,6 +39,7 @@ interface BoardPayload {
   canSpawnViaServer: boolean;
   top5: TaskItem[];
   allOpen: TaskItem[];
+  doneTasks?: TaskItem[];
 }
 
 const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string; tip: string }[] = [
@@ -413,8 +414,14 @@ function render() {
     return;
   }
 
-  const hasMore = board.allOpen.length > 5;
+  const doneTasks = board.doneTasks || [];
+  const hasMore = board.allOpen.length > 5 || doneTasks.length > 0;
   const items = showAll ? board.allOpen : board.top5;
+  const extraOpen = Math.max(0, board.allOpen.length - 5);
+  const moreParts = [
+    extraOpen > 0 ? `${extraOpen} more` : '',
+    doneTasks.length > 0 ? `${doneTasks.length} done` : '',
+  ].filter(Boolean);
 
   root.innerHTML = `
     <header class="header">
@@ -482,9 +489,14 @@ function render() {
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
       : items.map((t) => renderTaskCard(t)).join('')
     }
+      ${showAll && doneTasks.length > 0
+      ? `<div class="done-divider"><span>Done (${doneTasks.length})</span></div>
+         ${doneTasks.map((t) => renderTaskCard(t)).join('')}`
+      : ''
+    }
       ${hasMore
-      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see all remaining ranked open tasks'}">
-            ${showAll ? 'Show Top 5 Only ▴' : `Show More (${board.allOpen.length - 5} more) ▾`}
+      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see remaining open tasks and completed items'}">
+            ${showAll ? 'Show Less ▴' : `Show More (${moreParts.join(' · ')}) ▾`}
            </button>`
       : ''
     }
@@ -534,7 +546,7 @@ function render() {
     }
 
     el.addEventListener('click', async () => {
-      const task = board?.allOpen.find((t) => t.id === id);
+      const task = board?.allOpen.find((t) => t.id === id) || board?.doneTasks?.find((t) => t.id === id);
       if (action === 'toggle-details') {
         if (expandedDetails.has(id)) expandedDetails.delete(id);
         else expandedDetails.add(id);
@@ -547,6 +559,8 @@ function render() {
         handleUpdateMeta(id, { imp: val });
       } else if (action === 'toggle-done') {
         handleCompleteTask(id, el as HTMLElement);
+      } else if (action === 'reopen-task') {
+        handleUpdateMeta(id, { done: false });
       } else if (action === 'copy-prompt' && task) {
         const lines = [
           `Work on the following prioritized TODO item from \`${board?.todoPath}\`:`,
