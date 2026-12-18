@@ -336,7 +336,7 @@ export async function parseTodoFile(filePath) {
       const estimated = !parsed;
 
       activeTask = {
-        id,
+        id: '',
         lineIndex: i,
         section: currentSection,
         done,
