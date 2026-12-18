@@ -12,6 +12,7 @@ import {
   resolveTodoPath,
   normalizeEffort,
   normalizeTime,
+  normalizeImpact,
   clampRating,
   formatStandardSuffix,
 } from './todo-parser.mjs';
@@ -246,7 +247,7 @@ function buildTaskPrompt(task, todoPath) {
     '',
     `**Task:** ${task.title}`,
     `**Section:** ${task.section}`,
-    `**Priority Metadata:** Effort \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\` | Fun \`${task.meta.fun}/5\` | Importance \`${task.meta.imp}/5\``,
+    `**Priority Metadata:** Effort \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\` | Fun \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\``,
   ];
   if (task.details && task.details.length > 0) {
     lines.push('', '**Details / Subtasks:**');
@@ -274,7 +275,7 @@ function formatSummaryText(board) {
       const convPart = t.meta.conv
         ? ` — [Tracked Conversation](conversation://${t.meta.conv})`
         : '';
-      return `${i + 1}. [${t.score}pts] ${t.title} (Effort: ${t.meta.effort}, Time: ${t.meta.time}, Fun: ${t.meta.fun}/5, Imp: ${t.meta.imp}/5)${convPart}`;
+      return `${i + 1}. [${t.score}pts] ${t.title} (Effort: ${t.meta.effort}, Time: ${t.meta.time}, Fun: ${t.meta.fun}/5, Impact: ${t.meta.impact || 'P2'})${convPart}`;
     }),
   ];
   if (board.unstandardizedCount > 0) {
@@ -400,7 +401,7 @@ server.registerTool(
       effort: z.enum(['XS', 'S', 'M', 'L', 'XL']).optional(),
       time: z.string().optional(),
       fun: z.number().min(1).max(5).optional(),
-      imp: z.number().min(1).max(5).optional(),
+      impact: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
       done: z.boolean().optional(),
       preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
     },
@@ -419,7 +420,7 @@ server.registerTool(
     if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
     if (args.time !== undefined) task.meta.time = normalizeTime(args.time, task.meta.effort);
     if (args.fun !== undefined) task.meta.fun = clampRating(args.fun, task.meta.fun);
-    if (args.imp !== undefined) task.meta.imp = clampRating(args.imp, task.meta.imp);
+    if (args.impact !== undefined) task.meta.impact = normalizeImpact(args.impact, task.meta.impact);
 
     if (args.done !== undefined) {
       task.done = args.done;

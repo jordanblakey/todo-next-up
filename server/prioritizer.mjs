@@ -6,6 +6,20 @@ const EFFORT_SCORE = {
   XL: 1,
 };
 
+const IMPACT_SCORE = {
+  P0: 5,
+  P1: 4,
+  P2: 3,
+  P3: 2,
+};
+
+function getImpactScore(meta) {
+  if (meta.impact && IMPACT_SCORE[meta.impact] !== undefined) {
+    return IMPACT_SCORE[meta.impact];
+  }
+  return Number(meta.imp) || 3;
+}
+
 export const PRESETS = {
   balanced: { imp: 0.40, fun: 0.25, effort: 0.20, time: 0.15 },
   quick_wins: { imp: 0.25, fun: 0.15, effort: 0.35, time: 0.25 },
@@ -45,7 +59,8 @@ export function timeToEaseScore(minutes) {
  * Compute normalized 0..100 priority score for a task.
  */
 export function scoreTask(task, weights = PRESETS.balanced) {
-  const { effort, time, fun, imp } = task.meta;
+  const { effort, time, fun } = task.meta;
+  const imp = getImpactScore(task.meta);
   const effortEase = EFFORT_SCORE[effort] ?? 3;
   const timeMinutes = parseTimeMinutes(time);
   const timeEase = timeToEaseScore(timeMinutes);
@@ -91,7 +106,7 @@ export function prioritizeTasks(tasks, preset = 'balanced', customWeights = null
     })
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
-      if (b.meta.imp !== a.meta.imp) return b.meta.imp - a.meta.imp;
+      if (b.breakdown.imp !== a.breakdown.imp) return b.breakdown.imp - a.breakdown.imp;
       return a.breakdown.timeMinutes - b.breakdown.timeMinutes;
     });
 

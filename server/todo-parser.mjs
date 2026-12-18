@@ -63,9 +63,34 @@ export function clampRating(val, fallback = 3) {
 }
 
 /**
+ * Normalize impact to P0 | P1 | P2 | P3 (accepts P0-P3 or legacy 1-5 numbers).
+ */
+export function normalizeImpact(raw, fallback = 'P2') {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const s = String(raw).toUpperCase().trim();
+  if (/^P[0-3]$/.test(s)) return s;
+  const n = Number(s);
+  if (Number.isFinite(n)) {
+    if (n >= 5) return 'P0';
+    if (n === 4) return 'P1';
+    if (n === 3) return 'P2';
+    return 'P3';
+  }
+  return fallback;
+}
+
+/**
+ * Infer default P0-P3 impact from a section heading like "## P0 — Critical".
+ */
+function inferImpactFromSection(section) {
+  const m = String(section || '').match(/\b(P[0-3])\b/i);
+  return m ? m[1].toUpperCase() : 'P2';
+}
+
+/**
  * Parse legacy metadata such as "— *Effort: S | Value: High (Before Steam Demo)*".
  */
-function parseLegacySuffix(body) {
+function parseLegacySuffix(body, section) {
   const legacyRe = /\s*[—–-]{1,2}\s*\*([^*]+)\*\s*$/;
   const match = body.match(legacyRe);
   if (!match) return null;
@@ -75,7 +100,7 @@ function parseLegacySuffix(body) {
 
   let cleanBody = body.slice(0, match.index).trim();
   let effort = 'M';
-  let imp = 3;
+  let impact = inferImpactFromSection(section);
   let fun = 3;
   let time = null;
   let note = '';
@@ -92,10 +117,10 @@ function parseLegacySuffix(body) {
     if (parenMatch) {
       note = parenMatch[1].trim();
     }
-    if (/critical|urgent|must/i.test(valStr)) imp = 5;
-    else if (/high/i.test(valStr)) imp = note ? 5 : 4;
-    else if (/med|medium/i.test(valStr)) imp = 3;
-    else if (/low/i.test(valStr)) imp = 2;
+    if (/critical|urgent|must/i.test(valStr)) impact = 'P0';
+    else if (/high/i.test(valStr)) impact = note ? 'P0' : 'P1';
+    else if (/med|medium/i.test(valStr)) impact = 'P2';
+    else if (/low/i.test(valStr)) impact = 'P3';
   }
 
   const timeMatch = metaText.match(/time\s*:\s*([0-9.]+[mhdw])/i);
@@ -105,8 +130,8 @@ function parseLegacySuffix(body) {
   const funMatch = metaText.match(/fun\s*:\s*(\d)/i);
   if (funMatch) fun = clampRating(funMatch[1], 3);
 
-  const impMatch = metaText.match(/imp(?:ortance)?\s*:\s*(\d)/i);
-  if (impMatch) imp = clampRating(impMatch[1], imp);
+  const impMatch = metaText.match(/imp(?:act|ortance)?\s*:\s*(P[0-3]|\d)/i);
+  if (impMatch) impact = normalizeImpact(impMatch[1], impact);
 
   if (note && !cleanBody.includes(note)) {
     cleanBody = `${cleanBody} (${note})`;
@@ -114,14 +139,14 @@ function parseLegacySuffix(body) {
 
   return {
     cleanBody,
-    meta: { effort, time, fun, imp, conv: null },
+    meta: { effort, time, fun, impact, conv: null },
   };
 }
 
 /**
- * Parse standard `todo: [effort:S | time:2h | fun:3 | imp:5 | conv:abc]` suffix.
+ * Parse standard `todo: [effort:S | time:2h | fun:3 | impact:P0 | conv:abc]` suffix.
  */
-function parseStandardSuffix(body) {
+function parseStandardSuffix(body, section) {
   const stdRe = /\s*[—–-]{1,2}\s*`todo:\s*\[([^\]]+)\]`\s*$/;
   const match = body.match(stdRe);
   if (!match) return null;
@@ -140,12 +165,12 @@ function parseStandardSuffix(body) {
   const effort = normalizeEffort(raw.effort);
   const time = normalizeTime(raw.time, effort);
   const fun = clampRating(raw.fun, 3);
-  const imp = clampRating(raw.impact ?? raw.imp, 3);
+  const impact = normalizeImpact(raw.impact ?? raw.imp, inferImpactFromSection(section));
   const conv = raw.conv || null;
 
   return {
     cleanBody,
-    meta: { effort, time, fun, imp, conv },
+    meta: { effort, time, fun, impact, conv },
   };
 }
 
@@ -156,8 +181,8 @@ export function formatStandardSuffix(meta) {
   const effort = normalizeEffort(meta.effort);
   const time = normalizeTime(meta.time, effort);
   const fun = clampRating(meta.fun, 3);
-  const imp = clampRating(meta.imp, 3);
-  const parts = [`effort:${effort}`, `time:${time}`, `fun:${fun}`, `imp:${imp}`];
+  const impact = normalizeImpact(meta.impact ?? meta.imp, 'P2');
+  const parts = [`effort:${effort}`, `time:${time}`, `fun:${fun}`, `impact:${impact}`];
   if (meta.conv) {
     parts.push(`conv:${meta.conv}`);
   }
@@ -256,17 +281,17 @@ export async function parseTodoFile(filePath) {
       const done = taskMatch[1].toLowerCase() === 'x';
       const rawBody = taskMatch[2].trim();
 
-      let parsed = parseStandardSuffix(rawBody);
+      let parsed = parseStandardSuffix(rawBody, currentSection);
       let standardized = Boolean(parsed);
 
       if (!parsed && !done) {
-        parsed = parseLegacySuffix(rawBody);
+        parsed = parseLegacySuffix(rawBody, currentSection);
       }
 
       if (!parsed) {
         parsed = {
           cleanBody: rawBody,
-          meta: { effort: 'M', time: '2h', fun: 3, imp: 3, conv: null },
+          meta: { effort: 'M', time: '2h', fun: 3, impact: inferImpactFromSection(currentSection), conv: null },
         };
       }
 

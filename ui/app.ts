@@ -8,7 +8,7 @@ interface TaskMeta {
   effort: 'XS' | 'S' | 'M' | 'L' | 'XL';
   time: string;
   fun: number;
-  imp: number;
+  impact: 'P0' | 'P1' | 'P2' | 'P3';
   conv: string | null;
 }
 
@@ -271,11 +271,14 @@ function renderTaskCard(task: TaskItem) {
   const caps = app.getHostCapabilities();
   const canMsg = Boolean(caps?.message);
 
+  const impact = task.meta.impact || 'P2';
+  const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
+
   return `
     <article class="card ${hasConv ? 'card-linked' : ''} ${!task.standardized ? 'card-unstd' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-top">
         <div class="card-left">
-          <span class="section-tag">${esc(task.section)}</span>
+          <span class="section-tag">${esc(sectionLabel)}</span>
           ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
         </div>
         <div class="card-actions-top">
@@ -309,7 +312,7 @@ function renderTaskCard(task: TaskItem) {
         <span class="chip chip-effort">Effort: <strong>${esc(task.meta.effort)}</strong></span>
         <span class="chip chip-time">Time: <strong>${esc(task.meta.time)}</strong></span>
         <span class="chip chip-fun">Fun: <strong>${task.meta.fun}/5</strong></span>
-        <span class="chip chip-impact">Impact: <strong>${task.meta.imp}/5</strong></span>
+        <span class="chip chip-impact chip-impact-${esc(impact.toLowerCase())}">Impact: <strong>${esc(impact)}</strong></span>
       </div>
 
       <div class="card-footer">
