@@ -347,14 +347,14 @@ function renderTaskCard(task: TaskItem) {
         ${hasConv
       ? `
             <div class="conv-bar">
-              <a class="conv-badge conv-anchor" href="conversation://${esc(task.meta.conv!)}" target="_top" title="Open tracked conversation">
+              <span class="conv-badge">
                 <span class="pulse"></span>
                 Tracked: <code>${esc(task.meta.conv!.slice(0, 8))}</code>
                 ${task.convStatus ? `(${esc(task.convStatus.runState.replace('RUN_STATE_', ''))})` : ''}
-              </a>
+              </span>
               <div class="conv-btns">
-                <a class="btn-primary btn-sm conv-open-btn" href="conversation://${esc(task.meta.conv!)}" target="_top">Open</a>
-                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${esc(task.meta.conv!)}">Copy</button>
+                ${canMsg ? `<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${esc(task.id)}" title="Post clickable conversation link in chat" ${isBusy ? 'disabled' : ''}>Link in Chat</button>` : ''}
+                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${esc(task.meta.conv!)}">Copy Link</button>
                 <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${esc(task.id)}" title="Unlink conversation" ${isBusy ? 'disabled' : ''}>Detach</button>
                 <button class="btn-secondary btn-sm" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>✓ Mark Done</button>
               </div>

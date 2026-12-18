@@ -674,14 +674,14 @@ container holding the app. Specify either width or maxWidth, and either height o
       <div class="card-footer">
         ${i?`
             <div class="conv-bar">
-              <a class="conv-badge conv-anchor" href="conversation://${J(t.meta.conv)}" target="_top" title="Open tracked conversation">
+              <span class="conv-badge">
                 <span class="pulse"></span>
                 Tracked: <code>${J(t.meta.conv.slice(0,8))}</code>
                 ${t.convStatus?`(${J(t.convStatus.runState.replace("RUN_STATE_",""))})`:""}
-              </a>
+              </span>
               <div class="conv-btns">
-                <a class="btn-primary btn-sm conv-open-btn" href="conversation://${J(t.meta.conv)}" target="_top">Open</a>
-                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${J(t.meta.conv)}">Copy</button>
+                ${o?`<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${J(t.id)}" title="Post clickable conversation link in chat" ${r?"disabled":""}>Link in Chat</button>`:""}
+                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${J(t.meta.conv)}">Copy Link</button>
                 <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${J(t.id)}" title="Unlink conversation" ${r?"disabled":""}>Detach</button>
                 <button class="btn-secondary btn-sm" data-action="toggle-done" data-id="${J(t.id)}" title="Mark done in TODO.md" ${r?"disabled":""}>\u2713 Mark Done</button>
               </div>
