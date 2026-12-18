@@ -282,8 +282,8 @@ function renderTaskCard(task: TaskItem) {
           ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
         </div>
         <div class="card-actions-top">
-          <button class="btn-icon" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
-            ✓ Done
+          <button class="btn-mark-done" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
+            ✓ Mark Done
           </button>
         </div>
       </div>
