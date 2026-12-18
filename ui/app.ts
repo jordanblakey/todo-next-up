@@ -476,11 +476,6 @@ function render() {
     render();
   });
   document.getElementById('debug-rebuild-btn')?.addEventListener('click', handleRebuildAndReload);
-  document.getElementById('debug-refresh-btn')?.addEventListener('click', async () => {
-    debugOpen = false;
-    await refreshBoard();
-    showToast('Refreshed TODO.md', 'ok');
-  });
   document.getElementById('debug-autopoll-btn')?.addEventListener('click', async () => {
     if (!board) return;
     const next = board.autoPoll === false;
