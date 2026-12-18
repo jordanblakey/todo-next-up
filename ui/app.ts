@@ -55,8 +55,8 @@ const ENERGY_CHIPS: { value: 'low' | 'medium' | 'high'; label: string }[] = [
 ];
 
 const TIME_CHIPS: { value: '30m' | '2h' | '2h+'; label: string }[] = [
-  { value: '30m', label: '<= 30m' },
-  { value: '2h', label: '<= 2h' },
+  { value: '30m', label: '30m' },
+  { value: '2h', label: '2h' },
   { value: '2h+', label: '2h+' },
 ];
 
