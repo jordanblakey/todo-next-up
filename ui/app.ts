@@ -161,6 +161,38 @@ async function handleRebuildAndReload() {
   }
 }
 
+async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
+  try {
+    busyTaskId = taskId;
+    const cardEl = triggerEl.closest('.card') as HTMLElement | null;
+    if (cardEl) {
+      cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
+      void cardEl.offsetHeight;
+      cardEl.classList.add('card-reopening');
+    }
+
+    const [res] = await Promise.all([
+      callTool('update_todo_meta', {
+        todoPath: board?.todoPath,
+        energy: board?.energy,
+        availableTime: board?.availableTime,
+        taskId,
+        done: false,
+      }),
+      new Promise((r) => window.setTimeout(r, 380)),
+    ]);
+
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+    }
+  } catch (err: any) {
+    showToast(`Reopen failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
+  }
+}
+
 async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
   try {
     busyTaskId = taskId;
@@ -565,7 +597,7 @@ function render() {
       } else if (action === 'toggle-done') {
         handleCompleteTask(id, el as HTMLElement);
       } else if (action === 'reopen-task') {
-        handleUpdateMeta(id, { done: false });
+        handleReopenTask(id, el as HTMLElement);
       } else if (action === 'copy-prompt' && task) {
         const lines = [
           `Work on the following prioritized TODO item from \`${board?.todoPath}\`:`,
