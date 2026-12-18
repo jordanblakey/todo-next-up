@@ -57,14 +57,22 @@
     .subtitle {
       display: flex;
       align-items: center;
+      gap: 8px;
       font-size: 11px;
       color: var(--color-text-secondary, #9b9ba7);
     }
 
-    .subtitle select {
-      width: 100%;
+    .subtitle select,
+    .subtitle code {
+      flex: 1;
+      min-width: 0;
       font-size: 11px;
       padding: 4px 8px;
+    }
+
+    .subtitle .btn-primary {
+      flex-shrink: 0;
+      padding: 4px 12px;
     }
 
     .show-more-btn {

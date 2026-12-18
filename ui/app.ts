@@ -394,9 +394,6 @@ function render() {
           <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
         <div class="header-controls">
-          <button id="triage-btn" class="btn-secondary" title="Re-triage and standardize TODO.md">
-            Triage
-          </button>
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug ▾</button>
             ${debugOpen
@@ -423,6 +420,9 @@ function render() {
              </select>`
       : `<code>${esc(board.todoPath)}</code>`
     }
+        <button id="triage-btn" class="btn-primary" title="Triage and standardize TODO.md">
+          Triage
+        </button>
       </div>
 
       <div class="filter-bar">

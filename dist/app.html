@@ -57,14 +57,22 @@
     .subtitle {
       display: flex;
       align-items: center;
+      gap: 8px;
       font-size: 11px;
       color: var(--color-text-secondary, #9b9ba7);
     }
 
-    .subtitle select {
-      width: 100%;
+    .subtitle select,
+    .subtitle code {
+      flex: 1;
+      min-width: 0;
       font-size: 11px;
       padding: 4px 8px;
+    }
+
+    .subtitle .btn-primary {
+      flex-shrink: 0;
+      padding: 4px 12px;
     }
 
     .show-more-btn {
@@ -692,9 +700,6 @@ container holding the app. Specify either width or maxWidth, and either height o
           <span class="stats">${P.totalOpen} open \xB7 ${P.doneCount} done</span>
         </div>
         <div class="header-controls">
-          <button id="triage-btn" class="btn-secondary" title="Re-triage and standardize TODO.md">
-            Triage
-          </button>
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug \u25BE</button>
             ${Nt?`<div class="debug-menu">
@@ -713,6 +718,9 @@ container holding the app. Specify either width or maxWidth, and either height o
         ${P.discoveredPaths&&P.discoveredPaths.length>1?`<select id="path-select" title="Switch TODO.md">
               ${P.discoveredPaths.map(i=>`<option value="${J(i)}" ${i===P.todoPath?"selected":""}>${J(i)}</option>`).join("")}
              </select>`:`<code>${J(P.todoPath)}</code>`}
+        <button id="triage-btn" class="btn-primary" title="Triage and standardize TODO.md">
+          Triage
+        </button>
       </div>
 
       <div class="filter-bar">
