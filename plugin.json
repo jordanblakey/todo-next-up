@@ -1,0 +1,15 @@
+{
+  "name": "todo-next-up",
+  "displayName": "TODO.md Next",
+  "version": "1.0.0",
+  "author": "jordanblakey",
+  "repository": "https://github.com/jordanblakey/todo-next-up",
+  "homepage": "https://github.com/jordanblakey/todo-next-up",
+  "description": "Converts TODO.md into a prioritized Next Up panel ranked by effort, implementation time, fun, and importance, and launches or reuses tracked conversations for top tasks.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Next Up panel for TODO.md",
+    "Sweep and standardize TODO.md and show the top 5 tasks",
+    "Launch a conversation for the #1 Next Up task"
+  ]
+}

@@ -1,0 +1,527 @@
+import {
+  App,
+  applyDocumentTheme,
+  applyHostStyleVariables,
+} from '@modelcontextprotocol/ext-apps';
+
+interface TaskMeta {
+  effort: 'XS' | 'S' | 'M' | 'L' | 'XL';
+  time: string;
+  fun: number;
+  imp: number;
+  conv: string | null;
+}
+
+interface ConvStatus {
+  id: string;
+  title: string;
+  runState: string;
+  updateTime?: string | null;
+}
+
+interface TaskItem {
+  id: string;
+  section: string;
+  done: boolean;
+  standardized: boolean;
+  title: string;
+  summary: string;
+  cleanBody: string;
+  meta: TaskMeta;
+  details: string[];
+  score: number;
+  convStatus?: ConvStatus | null;
+}
+
+interface BoardPayload {
+  todoPath: string;
+  exists: boolean;
+  discoveredPaths?: string[];
+  preset: 'balanced' | 'quick_wins' | 'high_impact' | 'max_fun';
+  unstandardizedCount: number;
+  doneCount: number;
+  totalOpen: number;
+  canSpawnViaServer: boolean;
+  top5: TaskItem[];
+  allOpen: TaskItem[];
+}
+
+const PRESET_LABELS: Record<string, string> = {
+  balanced: 'Balanced',
+  quick_wins: 'Quick Wins',
+  high_impact: 'High Impact',
+  max_fun: 'Max Fun',
+};
+
+const app = new App({ name: 'TODO.md Next', version: '1.0.0' }, {});
+
+let board: BoardPayload | null = null;
+let activeTab: 'top5' | 'all' = 'top5';
+let expandedDetails = new Set<string>();
+let busyTaskId: string | null = null;
+let debugOpen = false;
+let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
+let toastTimer: number | null = null;
+
+function showToast(text: string, kind: 'info' | 'ok' | 'err' = 'info') {
+  toastMsg = { text, kind };
+  render();
+  if (toastTimer) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toastMsg = null;
+    render();
+  }, 3600);
+}
+
+function esc(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatDetailHtml(raw: string): string {
+  const cleaned = raw.replace(/^[-*]\s+/, '');
+  return esc(cleaned)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  const res = await app.callServerTool({ name, arguments: args });
+  return res;
+}
+
+async function refreshBoard(extra: Record<string, unknown> = {}) {
+  const res = await callTool('open_next_up', {
+    todoPath: board?.todoPath,
+    preset: board?.preset,
+    ...extra,
+  });
+  if (res.structuredContent) {
+    board = res.structuredContent as unknown as BoardPayload;
+    render();
+  }
+}
+
+async function handleSweep() {
+  try {
+    showToast('Sweeping & standardizing TODO.md...', 'info');
+    const res = await callTool('sweep_todo', {
+      todoPath: board?.todoPath,
+      preset: board?.preset,
+    });
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+      showToast('TODO.md standardized & prioritized!', 'ok');
+      render();
+    }
+  } catch (err: any) {
+    showToast(`Sweep failed: ${err?.message || err}`, 'err');
+  }
+}
+
+async function handleRebuildAndReload() {
+  try {
+    debugOpen = false;
+    showToast('Rebuilding UI bundle...', 'info');
+    const res = await callTool('debug_rebuild_ui', {});
+    const sc = res.structuredContent as any;
+    if (sc?.css) {
+      const styleEl = document.querySelector('style');
+      if (styleEl) styleEl.textContent = sc.css;
+    }
+    await refreshBoard();
+    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B). Reopen tab if JS changed.`, 'ok');
+  } catch (err: any) {
+    showToast(`UI rebuild failed: ${err?.message || err}`, 'err');
+  }
+}
+
+async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) {
+  try {
+    busyTaskId = taskId;
+    render();
+    const res = await callTool('update_todo_meta', {
+      todoPath: board?.todoPath,
+      preset: board?.preset,
+      taskId,
+      ...patch,
+    });
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+    }
+  } catch (err: any) {
+    showToast(`Update failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
+  }
+}
+
+async function handleLaunchOrReuse(task: TaskItem, forceNew = false) {
+  try {
+    busyTaskId = task.id;
+    render();
+    const res = await callTool('launch_todo_conversation', {
+      todoPath: board?.todoPath,
+      preset: board?.preset,
+      taskId: task.id,
+      forceNew,
+    });
+    const sc = res.structuredContent as any;
+    if (!sc) return;
+
+    if (sc.board) {
+      board = sc.board as BoardPayload;
+    }
+
+    if (sc.reused) {
+      showToast(`Reusing tracked conversation (${sc.conversationId.slice(0, 8)}...)`, 'ok');
+      return;
+    }
+
+    if (sc.createdByServer) {
+      showToast(`Spawned conversation ${sc.conversationId.slice(0, 8)}...`, 'ok');
+      return;
+    }
+
+    if (sc.needsClientSpawn) {
+      const caps = app.getHostCapabilities();
+      if (!caps?.message) {
+        showToast('Cannot spawn from global view without LS env vars.', 'err');
+        return;
+      }
+      const msgRes: any = await app.sendMessage({
+        role: 'user',
+        content: [{ type: 'text', text: sc.promptText }],
+        _meta: { 'com.google.antigravity/message': { target: 'new' } },
+      } as any);
+
+      const newConvId = msgRes?._meta?.['com.google.antigravity/message']?.conversationId;
+      if (newConvId) {
+        const linkRes = await callTool('link_todo_conversation', {
+          todoPath: board?.todoPath,
+          preset: board?.preset,
+          taskId: task.id,
+          conversationId: newConvId,
+        });
+        if (linkRes.structuredContent) {
+          board = linkRes.structuredContent as unknown as BoardPayload;
+        }
+        showToast(`Spawned & linked conversation ${newConvId.slice(0, 8)}...`, 'ok');
+      } else {
+        showToast('Sent prompt to new conversation.', 'ok');
+      }
+    }
+  } catch (err: any) {
+    showToast(`Launch failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
+  }
+}
+
+async function handleDetachConv(taskId: string) {
+  try {
+    busyTaskId = taskId;
+    render();
+    const res = await callTool('link_todo_conversation', {
+      todoPath: board?.todoPath,
+      preset: board?.preset,
+      taskId,
+      conversationId: null,
+    });
+    if (res.structuredContent) {
+      board = res.structuredContent as unknown as BoardPayload;
+    }
+    showToast('Detached tracked conversation.', 'info');
+  } catch (err: any) {
+    showToast(`Detach failed: ${err?.message || err}`, 'err');
+  } finally {
+    busyTaskId = null;
+    render();
+  }
+}
+
+async function handleSendConvToChat(task: TaskItem) {
+  const caps = app.getHostCapabilities();
+  if (!caps?.message || !task.meta.conv) return;
+  try {
+    await app.sendMessage({
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: `Continue work on **${task.title}** in its tracked conversation: [${task.title}](conversation://${task.meta.conv})`,
+        },
+      ],
+    });
+    showToast('Referenced tracked conversation in chat.', 'ok');
+  } catch (err: any) {
+    showToast(`Send failed: ${err?.message || err}`, 'err');
+  }
+}
+
+function renderTaskCard(task: TaskItem, rank: number | null) {
+  const isBusy = busyTaskId === task.id;
+  const isExpanded = expandedDetails.has(task.id);
+  const hasConv = Boolean(task.meta.conv);
+  const caps = app.getHostCapabilities();
+  const canMsg = Boolean(caps?.message);
+
+  return `
+    <article class="card ${hasConv ? 'card-linked' : ''} ${!task.standardized ? 'card-unstd' : ''}" data-task-id="${esc(task.id)}">
+      <div class="card-top">
+        <div class="card-left">
+          ${rank !== null ? `<span class="rank-badge">#${rank}</span>` : ''}
+          <span class="score-pill" title="Priority Score">${task.score} pts</span>
+          <span class="section-tag">${esc(task.section)}</span>
+          ${!task.standardized ? `<span class="unstd-tag" title="Not yet written in standard format">Unswept</span>` : ''}
+        </div>
+        <div class="card-actions-top">
+          <button class="btn-icon" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
+            ✓ Done
+          </button>
+        </div>
+      </div>
+
+      <div class="card-title-row">
+        <h3 class="card-title">${esc(task.title)}</h3>
+      </div>
+
+      ${task.details.length > 0
+      ? `<div class="accordion ${isExpanded ? 'accordion-open' : ''}" data-action="toggle-details" data-id="${esc(task.id)}" title="${isExpanded ? 'Click to collapse details' : 'Click to expand details'}">
+          <div class="accordion-trigger">
+            ${isExpanded
+              ? `<span class="accordion-label">Details (${task.details.length})</span><span class="summary-more">▴</span>`
+              : `<span class="card-summary">${esc(task.summary)}</span><span class="summary-more">${task.details.length > 1 ? `+${task.details.length - 1} more ` : ''}▾</span>`
+            }
+          </div>
+          ${isExpanded
+            ? `<ul class="details-list">${task.details.map((d) => `<li>${formatDetailHtml(d)}</li>`).join('')}</ul>`
+            : ''
+          }
+         </div>`
+      : ''
+    }
+
+      <div class="chips-row">
+        <span class="chip chip-effort">Effort: <strong>${esc(task.meta.effort)}</strong></span>
+        <span class="chip chip-time">Time: <strong>${esc(task.meta.time)}</strong></span>
+        <span class="chip chip-fun">Fun: <strong>${task.meta.fun}/5</strong></span>
+        <span class="chip chip-impact">Impact: <strong>${task.meta.imp}/5</strong></span>
+      </div>
+
+      <div class="card-footer">
+        ${hasConv
+      ? `
+            <div class="conv-bar">
+              <span class="conv-badge">
+                <span class="pulse"></span>
+                Tracked: <code>${esc(task.meta.conv!.slice(0, 8))}</code>
+                ${task.convStatus ? `(${esc(task.convStatus.runState.replace('RUN_STATE_', ''))})` : ''}
+              </span>
+              <div class="conv-btns">
+                <button class="btn-secondary btn-sm" data-action="copy-conv" data-conv="${esc(task.meta.conv!)}">Copy Link</button>
+                ${canMsg ? `<button class="btn-primary btn-sm" data-action="send-conv-chat" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>Reuse in Chat</button>` : ''}
+                <button class="btn-ghost btn-sm" data-action="detach-conv" data-id="${esc(task.id)}" title="Unlink conversation" ${isBusy ? 'disabled' : ''}>Detach</button>
+              </div>
+            </div>
+          `
+      : `
+            <button class="btn-primary" data-action="launch-conv" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+              ${isBusy ? 'Launching...' : 'Start in New Conversation'}
+            </button>
+          `
+    }
+      </div>
+    </article>
+  `;
+}
+
+function render() {
+  const root = document.getElementById('app');
+  if (!root) return;
+
+  if (!board) {
+    root.innerHTML = `<div class="empty-state">Loading TODO.md...</div>`;
+    return;
+  }
+
+  const items = activeTab === 'top5' ? board.top5 : board.allOpen;
+
+  root.innerHTML = `
+    <header class="header">
+      <div class="header-row">
+        <div>
+          <h1 class="title">TODO.md Next</h1>
+          <div class="subtitle" title="${esc(board.todoPath)}">
+            ${board.discoveredPaths && board.discoveredPaths.length > 1
+      ? `<select id="path-select" title="Switch TODO.md">
+                    ${board.discoveredPaths
+        .map((p) => `<option value="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(p)}</option>`)
+        .join('')}
+                   </select>`
+      : `<code>${esc(board.todoPath)}</code>`
+    }
+            <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
+          </div>
+        </div>
+        <div class="header-controls">
+          <select id="preset-select" title="Prioritization preset">
+            ${Object.entries(PRESET_LABELS)
+      .map(([k, label]) => `<option value="${k}" ${board!.preset === k ? 'selected' : ''}>${label}</option>`)
+      .join('')}
+          </select>
+          <button id="sweep-btn" class="btn-secondary">
+            Sweep TODO.md ${board.unstandardizedCount > 0 ? `<span class="badge-warn">${board.unstandardizedCount}</span>` : ''}
+          </button>
+          <button id="refresh-btn" class="btn-ghost" title="Reload TODO.md">↻</button>
+          <div class="debug-wrap">
+            <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug ▾</button>
+            ${debugOpen
+      ? `<div class="debug-menu">
+                    <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild UI & Hot-Swap CSS</button>
+                    <button id="debug-refresh-btn" class="debug-item">↻ Refresh View & TODO.md</button>
+                    <div class="debug-info">
+                      <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
+                      <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
+                      <div>Unswept: <strong>${board.unstandardizedCount}</strong></div>
+                    </div>
+                  </div>`
+      : ''
+    }
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab ${activeTab === 'top5' ? 'tab-active' : ''}" data-tab="top5">
+          Top 5 Next Up
+        </button>
+        <button class="tab ${activeTab === 'all' ? 'tab-active' : ''}" data-tab="all">
+          All Open (${board.totalOpen})
+        </button>
+      </div>
+    </header>
+
+    ${toastMsg ? `<div class="toast toast-${toastMsg.kind}">${esc(toastMsg.text)}</div>` : ''}
+
+    <main class="list">
+      ${items.length === 0
+      ? `<div class="empty-state">No open tasks in TODO.md!</div>`
+      : items.map((t, idx) => renderTaskCard(t, activeTab === 'top5' ? idx + 1 : idx + 1)).join('')
+    }
+    </main>
+  `;
+
+  // Wire header controls
+  document.getElementById('path-select')?.addEventListener('change', (e) => {
+    const todoPath = (e.target as HTMLSelectElement).value;
+    refreshBoard({ todoPath });
+  });
+  document.getElementById('preset-select')?.addEventListener('change', (e) => {
+    const preset = (e.target as HTMLSelectElement).value;
+    refreshBoard({ preset });
+  });
+  document.getElementById('sweep-btn')?.addEventListener('click', handleSweep);
+  document.getElementById('refresh-btn')?.addEventListener('click', () => refreshBoard());
+  document.getElementById('debug-toggle')?.addEventListener('click', () => {
+    debugOpen = !debugOpen;
+    render();
+  });
+  document.getElementById('debug-rebuild-btn')?.addEventListener('click', handleRebuildAndReload);
+  document.getElementById('debug-refresh-btn')?.addEventListener('click', async () => {
+    debugOpen = false;
+    await refreshBoard();
+    showToast('Refreshed TODO.md', 'ok');
+  });
+
+  root.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = (btn as HTMLElement).dataset.tab as 'top5' | 'all';
+      render();
+    });
+  });
+
+  // Wire task actions
+  root.querySelectorAll('[data-action]').forEach((el) => {
+    const action = (el as HTMLElement).dataset.action;
+    const id = (el as HTMLElement).dataset.id || '';
+
+    if (el.tagName === 'SELECT') {
+      el.addEventListener('change', () => {
+        const val = (el as HTMLSelectElement).value;
+        if (action === 'set-effort') handleUpdateMeta(id, { effort: val });
+        if (action === 'set-time') handleUpdateMeta(id, { time: val });
+      });
+      return;
+    }
+
+    el.addEventListener('click', async () => {
+      const task = board?.allOpen.find((t) => t.id === id);
+      if (action === 'toggle-details') {
+        if (expandedDetails.has(id)) expandedDetails.delete(id);
+        else expandedDetails.add(id);
+        render();
+      } else if (action === 'set-fun') {
+        const val = Number((el as HTMLElement).dataset.val);
+        handleUpdateMeta(id, { fun: val });
+      } else if (action === 'set-imp') {
+        const val = Number((el as HTMLElement).dataset.val);
+        handleUpdateMeta(id, { imp: val });
+      } else if (action === 'toggle-done') {
+        handleUpdateMeta(id, { done: true });
+      } else if (action === 'launch-conv' && task) {
+        handleLaunchOrReuse(task, false);
+      } else if (action === 'detach-conv') {
+        handleDetachConv(id);
+      } else if (action === 'send-conv-chat' && task) {
+        handleSendConvToChat(task);
+      } else if (action === 'copy-conv') {
+        const convId = (el as HTMLElement).dataset.conv || '';
+        const link = `conversation://${convId}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          showToast(`Copied ${link}`, 'ok');
+        } catch {
+          showToast(link, 'info');
+        }
+      }
+    });
+  });
+}
+
+// Register handlers BEFORE connect()
+app.ontoolinput = () => {
+  render();
+};
+
+app.ontoolresult = (result) => {
+  if (result?.structuredContent) {
+    const sc = result.structuredContent as any;
+    if (sc.board) {
+      board = sc.board as BoardPayload;
+    } else if (Array.isArray(sc.top5)) {
+      board = sc as BoardPayload;
+    }
+    render();
+  }
+};
+
+app.onhostcontextchanged = (ctx) => {
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+};
+
+async function init() {
+  await app.connect();
+  const ctx = app.getHostContext();
+  if (ctx?.theme) applyDocumentTheme(ctx.theme);
+  if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  render();
+}
+
+init();

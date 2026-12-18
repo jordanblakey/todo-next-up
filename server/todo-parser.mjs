@@ -1,0 +1,346 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const EFFORT_LEVELS = ['XS', 'S', 'M', 'L', 'XL'];
+
+const DEFAULT_TIME_BY_EFFORT = {
+  XS: '30m',
+  S: '2h',
+  M: '4h',
+  L: '1d',
+  XL: '3d',
+};
+
+/**
+ * Normalize an effort string (including ranges like "M–L") to XS/S/M/L/XL.
+ */
+export function normalizeEffort(raw) {
+  if (!raw) return 'M';
+  const upper = String(raw).toUpperCase().trim();
+  if (EFFORT_LEVELS.includes(upper)) return upper;
+  // Handle ranges like "M-L" or "M–L" by picking the upper bound
+  for (const lvl of [...EFFORT_LEVELS].reverse()) {
+    if (upper.includes(lvl)) return lvl;
+  }
+  return 'M';
+}
+
+/**
+ * Normalize a time string (e.g. "30m", "2h", "1d", "120") to a canonical short form.
+ */
+export function normalizeTime(raw, fallbackEffort = 'M') {
+  if (!raw) return DEFAULT_TIME_BY_EFFORT[fallbackEffort] || '2h';
+  const s = String(raw).trim().toLowerCase().replace(/\s+/g, '');
+  if (/^\d+(\.\d+)?(m|min|mins)$/.test(s)) {
+    return `${Math.max(5, Math.round(parseFloat(s)))}m`;
+  }
+  if (/^\d+(\.\d+)?(h|hr|hrs)$/.test(s)) {
+    const val = parseFloat(s);
+    return Number.isInteger(val) ? `${val}h` : `${val.toFixed(1)}h`;
+  }
+  if (/^\d+(\.\d+)?(d|day|days)$/.test(s)) {
+    const val = parseFloat(s);
+    return Number.isInteger(val) ? `${val}d` : `${val.toFixed(1)}d`;
+  }
+  if (/^\d+(\.\d+)?(w|wk|wks)$/.test(s)) {
+    const val = parseFloat(s);
+    return Number.isInteger(val) ? `${val}w` : `${val.toFixed(1)}w`;
+  }
+  if (/^\d+$/.test(s)) {
+    return `${s}m`;
+  }
+  return DEFAULT_TIME_BY_EFFORT[fallbackEffort] || '2h';
+}
+
+/**
+ * Clamp an integer rating between 1 and 5.
+ */
+export function clampRating(val, fallback = 3) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(1, Math.min(5, Math.round(n)));
+}
+
+/**
+ * Parse legacy metadata such as "— *Effort: S | Value: High (Before Steam Demo)*".
+ */
+function parseLegacySuffix(body) {
+  const legacyRe = /\s*[—–-]{1,2}\s*\*([^*]+)\*\s*$/;
+  const match = body.match(legacyRe);
+  if (!match) return null;
+
+  const metaText = match[1];
+  if (!/effort|value|time|fun|imp/i.test(metaText)) return null;
+
+  let cleanBody = body.slice(0, match.index).trim();
+  let effort = 'M';
+  let imp = 3;
+  let fun = 3;
+  let time = null;
+  let note = '';
+
+  const effortMatch = metaText.match(/effort\s*:\s*([A-Za-z–-]+)/i);
+  if (effortMatch) {
+    effort = normalizeEffort(effortMatch[1]);
+  }
+
+  const valueMatch = metaText.match(/value\s*:\s*([^|]+)/i);
+  if (valueMatch) {
+    const valStr = valueMatch[1].trim();
+    const parenMatch = valStr.match(/\(([^)]+)\)/);
+    if (parenMatch) {
+      note = parenMatch[1].trim();
+    }
+    if (/critical|urgent|must/i.test(valStr)) imp = 5;
+    else if (/high/i.test(valStr)) imp = note ? 5 : 4;
+    else if (/med|medium/i.test(valStr)) imp = 3;
+    else if (/low/i.test(valStr)) imp = 2;
+  }
+
+  const timeMatch = metaText.match(/time\s*:\s*([0-9.]+[mhdw])/i);
+  if (timeMatch) time = normalizeTime(timeMatch[1], effort);
+  else time = DEFAULT_TIME_BY_EFFORT[effort] || '2h';
+
+  const funMatch = metaText.match(/fun\s*:\s*(\d)/i);
+  if (funMatch) fun = clampRating(funMatch[1], 3);
+
+  const impMatch = metaText.match(/imp(?:ortance)?\s*:\s*(\d)/i);
+  if (impMatch) imp = clampRating(impMatch[1], imp);
+
+  if (note && !cleanBody.includes(note)) {
+    cleanBody = `${cleanBody} (${note})`;
+  }
+
+  return {
+    cleanBody,
+    meta: { effort, time, fun, imp, conv: null },
+  };
+}
+
+/**
+ * Parse standard `todo: [effort:S | time:2h | fun:3 | imp:5 | conv:abc]` suffix.
+ */
+function parseStandardSuffix(body) {
+  const stdRe = /\s*[—–-]{1,2}\s*`todo:\s*\[([^\]]+)\]`\s*$/;
+  const match = body.match(stdRe);
+  if (!match) return null;
+
+  const cleanBody = body.slice(0, match.index).trim();
+  const pairs = match[1].split('|').map((p) => p.trim()).filter(Boolean);
+  const raw = {};
+  for (const pair of pairs) {
+    const idx = pair.indexOf(':');
+    if (idx === -1) continue;
+    const k = pair.slice(0, idx).trim().toLowerCase();
+    const v = pair.slice(idx + 1).trim();
+    raw[k] = v;
+  }
+
+  const effort = normalizeEffort(raw.effort);
+  const time = normalizeTime(raw.time, effort);
+  const fun = clampRating(raw.fun, 3);
+  const imp = clampRating(raw.impact ?? raw.imp, 3);
+  const conv = raw.conv || null;
+
+  return {
+    cleanBody,
+    meta: { effort, time, fun, imp, conv },
+  };
+}
+
+/**
+ * Format standard metadata suffix.
+ */
+export function formatStandardSuffix(meta) {
+  const effort = normalizeEffort(meta.effort);
+  const time = normalizeTime(meta.time, effort);
+  const fun = clampRating(meta.fun, 3);
+  const imp = clampRating(meta.imp, 3);
+  const parts = [`effort:${effort}`, `time:${time}`, `fun:${fun}`, `imp:${imp}`];
+  if (meta.conv) {
+    parts.push(`conv:${meta.conv}`);
+  }
+  return `\`todo: [${parts.join(' | ')}]\``;
+}
+
+/**
+ * Extract a clean display title from markdown task text.
+ */
+function extractTitle(cleanBody) {
+  const boldMatch = cleanBody.match(/^\*\*([^*]+)\*\*(.*)$/);
+  if (boldMatch) {
+    return boldMatch[1].trim();
+  }
+  return cleanBody.replace(/\*\*/g, '').trim();
+}
+
+function makeTaskId(section, title) {
+  return crypto
+    .createHash('sha1')
+    .update(`${section}::${title}`)
+    .digest('hex')
+    .slice(0, 10);
+}
+
+/**
+ * Build a plain-text 1-line preview from a task's first detail line (truncated by UI CSS).
+ */
+function buildTaskSummary(details) {
+  if (!details || details.length === 0) return '';
+  return details[0]
+    .replace(/^([-*]|\d+\.)\s+/, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Resolve TODO.md path in a workspace directory (case-insensitive).
+ */
+export async function resolveTodoPath(explicitPath, cwd = process.cwd()) {
+  if (explicitPath) {
+    return path.resolve(explicitPath);
+  }
+  const candidates = ['TODO.md', 'todo.md', 'Todo.md'];
+  for (const name of candidates) {
+    const p = path.join(cwd, name);
+    try {
+      await fs.access(p);
+      return p;
+    } catch {
+      // continue
+    }
+  }
+  return path.join(cwd, 'TODO.md');
+}
+
+/**
+ * Parse a TODO.md file into structured tasks while preserving all lines for lossless rewriting.
+ */
+export async function parseTodoFile(filePath) {
+  let content = '';
+  let exists = true;
+  try {
+    content = await fs.readFile(filePath, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      exists = false;
+      content = `# TODO\n\n## Next Up\n\n`;
+    } else {
+      throw err;
+    }
+  }
+
+  const eol = content.includes('\r\n') ? '\r\n' : '\n';
+  const lines = content.split(/\r?\n/);
+
+  let currentSection = 'General';
+  const tasks = [];
+  let activeTask = null;
+  let unstandardizedCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    const headingMatch = line.match(/^##\s+(.+)$/);
+    if (headingMatch) {
+      activeTask = null;
+      currentSection = headingMatch[1].trim();
+      continue;
+    }
+
+    const taskMatch = line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+    if (taskMatch) {
+      const done = taskMatch[1].toLowerCase() === 'x';
+      const rawBody = taskMatch[2].trim();
+
+      let parsed = parseStandardSuffix(rawBody);
+      let standardized = Boolean(parsed);
+
+      if (!parsed && !done) {
+        parsed = parseLegacySuffix(rawBody);
+      }
+
+      if (!parsed) {
+        parsed = {
+          cleanBody: rawBody,
+          meta: { effort: 'M', time: '2h', fun: 3, imp: 3, conv: null },
+        };
+      }
+
+      if (!done && !standardized) {
+        unstandardizedCount++;
+      }
+
+      const title = extractTitle(parsed.cleanBody);
+      const id = makeTaskId(currentSection, title);
+
+      activeTask = {
+        id,
+        lineIndex: i,
+        section: currentSection,
+        done,
+        standardized,
+        title,
+        summary: '',
+        cleanBody: parsed.cleanBody,
+        meta: parsed.meta,
+        details: [],
+        rawLine: line,
+      };
+      tasks.push(activeTask);
+      continue;
+    }
+
+    // Collect indented detail lines belonging to the active task
+    if (activeTask) {
+      if (/^\s+\S/.test(line)) {
+        activeTask.details.push(line.trim());
+      } else if (line.trim() === '') {
+        activeTask = null;
+      } else {
+        activeTask = null;
+      }
+    }
+  }
+
+  for (const task of tasks) {
+    task.summary = buildTaskSummary(task.details);
+  }
+
+  return {
+    filePath,
+    exists,
+    eol,
+    lines,
+    tasks,
+    unstandardizedCount,
+  };
+}
+
+/**
+ * Rewrite TODO.md in standard format for all open tasks, preserving sections, done items, and details.
+ */
+export async function writeStandardizedTodo(parsed, { standardizeAll = true } = {}) {
+  const newLines = [...parsed.lines];
+  let changed = false;
+
+  for (const task of parsed.tasks) {
+    if (task.done) continue;
+    if (!standardizeAll && !task._dirty) continue;
+
+    const formattedLine = `- [ ] ${task.cleanBody} — ${formatStandardSuffix(task.meta)}`;
+    if (newLines[task.lineIndex] !== formattedLine) {
+      newLines[task.lineIndex] = formattedLine;
+      changed = true;
+    }
+  }
+
+  if (changed || !parsed.exists) {
+    await fs.writeFile(parsed.filePath, newLines.join(parsed.eol), 'utf8');
+  }
+
+  return { changed, filePath: parsed.filePath };
+}
