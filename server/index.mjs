@@ -614,12 +614,14 @@ server.registerTool(
     });
     const html = await fs.readFile(DEFAULT_HTML_PATH, 'utf8');
     const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/i);
+    const scriptMatch = html.match(/<script type="module">([\s\S]*?)<\/script>/i);
     return {
       content: [{ type: 'text', text: (stdout || stderr || 'Rebuilt dist/app.html').trim() }],
       structuredContent: {
         rebuilt: true,
         bytes: html.length,
         css: styleMatch ? styleMatch[1] : null,
+        js: scriptMatch ? scriptMatch[1] : null,
       },
     };
   },

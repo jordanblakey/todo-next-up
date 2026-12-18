@@ -53,9 +53,11 @@ const PRESET_LABELS: Record<string, string> = {
   max_fun: 'Max Fun',
 };
 
-const app = new App({ name: 'TODO.md Next', version: '1.0.0' }, {});
+const existingApp = (window as any).__TODO_NEXT_APP__ as App | undefined;
+const app = existingApp || new App({ name: 'TODO.md Next', version: '1.0.0' }, {});
+(window as any).__TODO_NEXT_APP__ = app;
 
-let board: BoardPayload | null = null;
+let board: BoardPayload | null = (window as any).__TODO_NEXT_BOARD__ || null;
 let activeTab: 'top5' | 'all' = 'top5';
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
@@ -125,15 +127,25 @@ async function handleSweep() {
 async function handleRebuildAndReload() {
   try {
     debugOpen = false;
-    showToast('Rebuilding UI bundle...', 'info');
+    showToast('Rebuilding UI...', 'info');
     const res = await callTool('debug_rebuild_ui', {});
     const sc = res.structuredContent as any;
     if (sc?.css) {
       const styleEl = document.querySelector('style');
       if (styleEl) styleEl.textContent = sc.css;
     }
+    if (sc?.js) {
+      (window as any).__TODO_NEXT_BOARD__ = board;
+      document.querySelectorAll('script[data-hot]').forEach((s) => s.remove());
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.dataset.hot = '1';
+      s.textContent = sc.js;
+      document.body.appendChild(s);
+      return;
+    }
     await refreshBoard();
-    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B). Reopen tab if JS changed.`, 'ok');
+    showToast(`Rebuilt dist/app.html (${sc?.bytes ?? '?'}B)`, 'ok');
   } catch (err: any) {
     showToast(`UI rebuild failed: ${err?.message || err}`, 'err');
   }
@@ -384,7 +396,7 @@ function render() {
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Reload">Debug ▾</button>
             ${debugOpen
       ? `<div class="debug-menu">
-                    <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild UI & Hot-Swap CSS</button>
+                    <button id="debug-rebuild-btn" class="debug-item">⚡ Rebuild & Reload UI</button>
                     <button id="debug-refresh-btn" class="debug-item">↻ Refresh View & TODO.md</button>
                     <div class="debug-info">
                       <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
@@ -518,11 +530,17 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 async function init() {
-  await app.connect();
-  const ctx = app.getHostContext();
-  if (ctx?.theme) applyDocumentTheme(ctx.theme);
-  if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-  render();
+  if (!existingApp) {
+    await app.connect();
+    const ctx = app.getHostContext();
+    if (ctx?.theme) applyDocumentTheme(ctx.theme);
+    if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+    render();
+  } else {
+    render();
+    await refreshBoard();
+    showToast('UI reloaded!', 'ok');
+  }
 }
 
 init();
