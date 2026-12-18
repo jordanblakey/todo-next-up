@@ -304,6 +304,7 @@ async function handleDiveIn(task: TaskItem) {
 function renderTaskCard(task: TaskItem) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
+  const canMsg = Boolean(app.getHostCapabilities()?.message);
 
   const impact = task.meta.impact || 'P2';
   const joy = Number(task.meta.fun) || 3;
@@ -352,9 +353,14 @@ function renderTaskCard(task: TaskItem) {
           <button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark done in TODO.md" ${isBusy ? 'disabled' : ''}>
             ✓ Mark Done
           </button>
-          <button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
-            ${isBusy ? 'Sending...' : 'Dive In'}
-          </button>
+          ${canMsg
+            ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" ${isBusy ? 'disabled' : ''}>
+                ${isBusy ? 'Sending...' : 'Dive In'}
+               </button>`
+            : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Open from a conversation's + menu to Dive In directly, or copy prompt here">
+                Copy Prompt
+               </button>`
+          }
         </div>
       </div>
     </article>
@@ -520,6 +526,21 @@ function render() {
       } else if (action === 'toggle-done') {
         launchConfetti(el as HTMLElement);
         handleUpdateMeta(id, { done: true });
+      } else if (action === 'copy-prompt' && task) {
+        const lines = [
+          `Work on the following prioritized TODO item from \`${board?.todoPath}\`:`,
+          '',
+          `**Task:** ${task.title}`,
+          `**Section:** ${task.section}`,
+          `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
+          ...(task.details.length > 0 ? ['', '**Details:**', ...task.details.map((d) => `- ${d.replace(/^[-*]\s+/, '')}`)] : []),
+        ];
+        try {
+          await navigator.clipboard.writeText(lines.join('\n'));
+          showToast('Copied task prompt for New Conversation!', 'ok');
+        } catch {
+          showToast('Could not access clipboard.', 'err');
+        }
       } else if (action === 'dive-in' && task) {
         handleDiveIn(task);
       }
