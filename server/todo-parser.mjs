@@ -130,7 +130,7 @@ function estimateTaskMeta(cleanBody, details, section) {
     }
   }
 
-  return { effort, time, fun, impact, conv: null };
+  return { effort, time, fun, impact, conv: null, type: estimateType(text) };
 }
 
 /**
@@ -234,7 +234,7 @@ function parseStandardSuffix(body, section) {
 
   return {
     cleanBody,
-    meta: { effort, time, fun, impact, conv },
+    meta: { effort, time, fun, impact, conv, type: raw.type ? normalizeType(raw.type) : null },
   };
 }
 
@@ -265,15 +265,40 @@ export function formatTaskLine(checkbox, cleanBody, meta) {
   return `- ${checkbox} **${cleanBody.trim()}** — ${tag}`;
 }
 
+export const TASK_TYPES = ['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research'];
+
+export function normalizeType(raw, fallback = 'feature') {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (TASK_TYPES.includes(s)) return s;
+  const aliases = { fix: 'bug', defect: 'bug', ui: 'polish', ux: 'polish', cleanup: 'refactor', plan: 'planning', spike: 'research', doc: 'docs', documentation: 'docs' };
+  return aliases[s] || fallback;
+}
+
 /**
- * Format standard metadata suffix in canonical order: joy | impact | energy | time.
+ * Heuristically classify a task as bug | feature | polish | refactor | chore | docs | planning | research.
+ */
+function estimateType(text) {
+  const t = String(text || '').toLowerCase();
+  if (/\b(bug|crash|freeze|broken|glitch|regression|fix|fixes|drift|crackle|leak|error|hitch)\b/.test(t)) return 'bug';
+  if (/\b(refactor|restructure|rename|simplify|cleanup|clean up)\b/.test(t)) return 'refactor';
+  if (/\b(readme|docs|documentation|listing|changelog)\b/.test(t)) return 'docs';
+  if (/\b(research|investigate|evaluate|spike|explore|prototype)\b/.test(t)) return 'research';
+  if (/\b(plan|planning|brainstorm|discussion|roadmap|design|decide|strategy)\b/.test(t)) return 'planning';
+  if (/\b(ci\/cd|build|export|deploy|release|dependency|version|setup|config|constant|flag|debug menu)\b/.test(t)) return 'chore';
+  if (/\b(polish|tweak|animation|shader|sfx|visual|juice|feel|tooltip|badge|icon|hover)\b/.test(t)) return 'polish';
+  return 'feature';
+}
+
+/**
+ * Format standard metadata suffix in canonical order: type | joy | impact | energy | time.
  */
 export function formatStandardSuffix(meta) {
   const effort = normalizeEffort(meta.energy ?? meta.effort);
   const time = normalizeTime(meta.time, effort);
   const fun = clampRating(meta.joy ?? meta.fun, 3);
   const impact = normalizeImpact(meta.impact ?? meta.imp, 'P2');
-  const parts = [`joy:${fun}`, `impact:${impact}`, `energy:${effort}`, `time:${time}`];
+  const type = normalizeType(meta.type);
+  const parts = [`type:${type}`, `joy:${fun}`, `impact:${impact}`, `energy:${effort}`, `time:${time}`];
   if (meta.conv) {
     parts.push(`conv:${meta.conv}`);
   }
@@ -441,6 +466,9 @@ function parseLinesToModel(filePath, exists, eol, lines) {
     if (!task.meta) {
       task.meta = estimateTaskMeta(task.cleanBody, task.details, task.section);
     }
+    if (!task.meta.type) {
+      task.meta.type = estimateType(`${task.cleanBody} ${task.details.join(' ')}`);
+    }
     if (task.done && task.meta.conv) {
       task.meta.conv = null;
     }
@@ -580,14 +608,14 @@ function coerceProseParagraphs(lines) {
   return { lines: out, changed };
 }
 
-// Tier headings are intentionally category-neutral: P0-P3 express impact only, so a
-// bug, feature, or polish task can live in any tier.
+// Tier headings carry a plain-text importance label. Tiers express impact only, never
+// task category: a bug, feature, or polish item can live in any tier (type: lives in the tag).
 const CANONICAL_HEADINGS = {
   Triage: '## Triage',
-  P0: '## P0',
-  P1: '## P1',
-  P2: '## P2',
-  P3: '## P3',
+  P0: '## P0 — Critical',
+  P1: '## P1 — High',
+  P2: '## P2 — Medium',
+  P3: '## P3 — Low',
   Done: '## Done',
 };
 

@@ -9,6 +9,7 @@ interface TaskMeta {
   time: string;
   fun: number;
   impact: 'P0' | 'P1' | 'P2' | 'P3';
+  type?: string;
 }
 
 interface TaskItem {
@@ -273,7 +274,7 @@ function buildTaskPrompt(task: TaskItem, todoPath: string): string {
     '',
     `**Task:** ${task.title}`,
     `**Section:** ${task.section}`,
-    `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
+    `**Priority Metadata:** Type \`${task.meta.type || 'feature'}\` | Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
   ];
   if (task.details && task.details.length > 0) {
     lines.push('', '**Details / Subtasks:**');
@@ -395,6 +396,7 @@ function renderTaskCard(task: TaskItem) {
   const canMsg = Boolean(app.getHostCapabilities()?.message);
 
   const impact = task.meta.impact || 'P2';
+  const type = task.meta.type || 'feature';
   const joy = Number(task.meta.fun) || 3;
   const joyTier = joy >= 5 ? 'p0' : joy === 4 ? 'p1' : joy === 3 ? 'p2' : 'p3';
 
@@ -423,6 +425,7 @@ function renderTaskCard(task: TaskItem) {
     }
 
       <div class="chips-row">
+        <span class="chip chip-type chip-type-${esc(type)}" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
         <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">Joy: <strong>${joy}/5</strong></span>
         <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">Impact: <strong>${esc(impact)}</strong></span>
         <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">Energy: <strong>${esc(task.meta.effort)}</strong></span>
@@ -615,7 +618,7 @@ function render() {
           '',
           `**Task:** ${task.title}`,
           `**Section:** ${task.section}`,
-          `**Priority Metadata:** Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
+          `**Priority Metadata:** Type \`${task.meta.type || 'feature'}\` | Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
           ...(task.details.length > 0 ? ['', '**Details:**', ...task.details.map((d) => `- ${d.replace(/^[-*]\s+/, '')}`)] : []),
         ];
         const text = lines.join('\n');
