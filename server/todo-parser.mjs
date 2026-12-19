@@ -31,7 +31,7 @@ export function normalizeEffort(raw) {
  */
 export function normalizeTime(raw, fallbackEffort = 'M') {
   if (!raw) return DEFAULT_TIME_BY_EFFORT[fallbackEffort] || '2h';
-  const s = String(raw).trim().toLowerCase().replace(/\s+/g, '');
+  const s = String(raw).trim().replace(/^~/, '').toLowerCase().replace(/\s+/g, '');
   if (/^\d+(\.\d+)?(m|min|mins)$/.test(s)) {
     return `${Math.max(5, Math.round(parseFloat(s)))}m`;
   }
@@ -130,7 +130,7 @@ function estimateTaskMeta(cleanBody, details, section) {
     }
   }
 
-  return { effort, time, fun, impact, conv: null, type: estimateType(text) };
+  return { effort, time, fun, impact, conv: null, type: estimateType(text), timeApprox: true };
 }
 
 /**
@@ -185,7 +185,7 @@ function parseLegacySuffix(body, section) {
 
   return {
     cleanBody,
-    meta: { effort, time, fun, impact, conv: null },
+    meta: { effort, time, fun, impact, conv: null, timeApprox: !timeMatch },
   };
 }
 
@@ -234,7 +234,16 @@ function parseStandardSuffix(body, section) {
 
   return {
     cleanBody,
-    meta: { effort, time, fun, impact, conv, type: raw.type ? normalizeType(raw.type) : null },
+    meta: {
+      effort,
+      time,
+      fun,
+      impact,
+      conv,
+      type: raw.type ? normalizeType(raw.type) : null,
+      // A leading "~" (or a missing time) marks a rough fallback guess awaiting a real estimate.
+      timeApprox: !raw.time || String(raw.time).trim().startsWith('~'),
+    },
   };
 }
 
@@ -298,7 +307,7 @@ export function formatStandardSuffix(meta) {
   const fun = clampRating(meta.joy ?? meta.fun, 3);
   const impact = normalizeImpact(meta.impact ?? meta.imp, 'P2');
   const type = normalizeType(meta.type);
-  const parts = [`type:${type}`, `joy:${fun}`, `impact:${impact}`, `energy:${effort}`, `time:${time}`];
+  const parts = [`type:${type}`, `joy:${fun}`, `impact:${impact}`, `energy:${effort}`, `time:${meta.timeApprox ? '~' : ''}${time}`];
   if (meta.conv) {
     parts.push(`conv:${meta.conv}`);
   }

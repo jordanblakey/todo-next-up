@@ -211,6 +211,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep })
     autoTriage: state.autoTriage !== false,
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
+    unestimatedCount: parsed.tasks.filter((t) => !t.done && t.meta.timeApprox).length,
     totalOpen: prioritized.allOpen.length,
     top5: prioritized.top5,
     allOpen: prioritized.allOpen,
@@ -375,7 +376,10 @@ server.registerTool(
     }
 
     if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
-    if (args.time !== undefined) task.meta.time = normalizeTime(args.time, task.meta.effort);
+    if (args.time !== undefined) {
+      task.meta.time = normalizeTime(args.time, task.meta.effort);
+      task.meta.timeApprox = false;
+    }
     if (args.fun !== undefined) task.meta.fun = clampRating(args.fun, task.meta.fun);
     if (args.impact !== undefined) task.meta.impact = normalizeImpact(args.impact, task.meta.impact);
 
@@ -566,6 +570,75 @@ server.registerTool(
     return {
       content: [{ type: 'text', text: `Auto-triage ${args.enabled ? 'enabled' : 'disabled'}` }],
       structuredContent: board,
+    };
+  },
+);
+
+// 11. Agent-facing tools: replace fallback time guesses with real, per-task estimates
+server.registerTool(
+  'list_tasks_for_estimation',
+  {
+    title: 'List Tasks Needing Time Estimates',
+    description:
+      'Lists open TODO.md tasks whose time is only a rough fallback (written as time:~Xh), with title, type, energy, and details so you can estimate each one yourself. Set includeAll to re-estimate every open task. After estimating, call set_time_estimates.',
+    inputSchema: {
+      todoPath: z.string().optional(),
+      includeAll: z.boolean().optional(),
+    },
+  },
+  async (args = {}) => {
+    const resolvedPath = await getActiveTodoPath(args.todoPath);
+    const parsed = await parseTodoFile(resolvedPath);
+    const tasks = parsed.tasks
+      .filter((t) => !t.done && (args.includeAll || t.meta.timeApprox))
+      .map((t) => ({
+        taskId: t.id,
+        title: t.title,
+        type: t.meta.type,
+        energy: t.meta.effort,
+        currentTime: t.meta.time,
+        details: t.details,
+      }));
+    return {
+      content: [
+        {
+          type: 'text',
+          text: tasks.length
+            ? `${tasks.length} task(s) need a real time estimate. Estimate each realistically (e.g. 20m, 1h, 3h, 1d) from its title and details, then call set_time_estimates.\n\n${JSON.stringify(tasks, null, 2)}`
+            : 'All open tasks already have real time estimates.',
+        },
+      ],
+      structuredContent: { todoPath: resolvedPath, tasks },
+    };
+  },
+);
+
+server.registerTool(
+  'set_time_estimates',
+  {
+    title: 'Set Time Estimates',
+    description:
+      'Writes real time estimates (e.g. "45m", "3h", "1d") into TODO.md for the given task IDs and clears their rough "~" marker.',
+    inputSchema: {
+      todoPath: z.string().optional(),
+      estimates: z.array(z.object({ taskId: z.string(), time: z.string() })),
+    },
+  },
+  async (args) => {
+    const resolvedPath = await getActiveTodoPath(args.todoPath);
+    const parsed = await parseTodoFile(resolvedPath);
+    let updated = 0;
+    for (const { taskId, time } of args.estimates) {
+      const task = parsed.tasks.find((t) => t.id === taskId);
+      if (!task) continue;
+      task.meta.time = normalizeTime(time, task.meta.effort);
+      task.meta.timeApprox = false;
+      updated++;
+    }
+    await writeStandardizedTodo(parsed, { standardizeAll: true });
+    return {
+      content: [{ type: 'text', text: `Updated ${updated} time estimate(s) in ${resolvedPath}` }],
+      structuredContent: { updated },
     };
   },
 );
