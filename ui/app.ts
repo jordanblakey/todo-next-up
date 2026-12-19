@@ -402,11 +402,9 @@ function renderTaskCard(task: TaskItem) {
 
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
-      <div class="card-top">
-        <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
-      </div>
       <div class="card-title-row">
         <h3 class="card-title">${esc(task.title)}</h3>
+        <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
       </div>
 
       ${task.details.length > 0
