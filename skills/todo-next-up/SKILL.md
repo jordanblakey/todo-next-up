@@ -36,3 +36,4 @@ When triaging or rewriting `TODO.md` (whether via `sweep_todo` or directly):
      - `5`: Exciting core gameplay, new modes, creative features, or high-fun prototypes.
 3. **Canonical section separation:**
    - Separate `## Triage`, the `## P0`–`## P3` priority area, and `## Done` with `---` horizontal rules.
+   - Tier headings are plain `## P0`…`## P3`. Tiers express **impact only**, never task category — a bug, feature, or polish item can be in any tier (e.g. a P2 bug).

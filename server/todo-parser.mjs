@@ -115,12 +115,13 @@ function estimateTaskMeta(cleanBody, details, section) {
     fun = 2;
   }
 
-  // Impact estimation (P0..P3)
+  // Impact estimation (P0..P3) is about value/leverage, never task category:
+  // a bug, feature, or polish item can land in any tier.
   let impact = inferImpactFromSection(section);
   if (!impact) {
-    if (/\b(crash|freeze|blocker|critical|broken|steam|release|security|data loss)\b/.test(text)) {
+    if (/\b(crash|freeze|blocker|critical|broken|security|data loss|before release|before launch)\b/.test(text)) {
       impact = 'P0';
-    } else if (/\b(bug|fix|ux|perf|fps|hitch|matchmaking|demo|unlock)\b/.test(text)) {
+    } else if (/\b(steam|release|launch|ux|perf|fps|hitch|matchmaking|demo|unlock)\b/.test(text)) {
       impact = 'P1';
     } else if (/\b(brainstorm|discussion|idea|maybe|someday|nice to have)\b/.test(text)) {
       impact = 'P3';
@@ -579,32 +580,19 @@ function coerceProseParagraphs(lines) {
   return { lines: out, changed };
 }
 
+// Tier headings are intentionally category-neutral: P0-P3 express impact only, so a
+// bug, feature, or polish task can live in any tier.
 const CANONICAL_HEADINGS = {
   Triage: '## Triage',
-  P0: '## P0 — High Opportunity',
-  P1: '## P1 — High Impact',
-  P2: '## P2 — Polish & Improvements',
-  P3: '## P3 — Strategy / Later',
+  P0: '## P0',
+  P1: '## P1',
+  P2: '## P2',
+  P3: '## P3',
   Done: '## Done',
 };
 
-/**
- * Find existing section heading titles for Triage, P0-P3, and Done so custom subtitles are preserved.
- */
-function detectExistingCanonicalHeadings(lines) {
-  const headings = { ...CANONICAL_HEADINGS };
-  for (const line of lines) {
-    const m = line.match(/^##\s+(.+)$/);
-    if (!m) continue;
-    const text = m[1].trim();
-    if (/^triage\b/i.test(text)) headings.Triage = `## ${text}`;
-    else if (/^P0\b/i.test(text)) headings.P0 = `## ${text}`;
-    else if (/^P1\b/i.test(text)) headings.P1 = `## ${text}`;
-    else if (/^P2\b/i.test(text)) headings.P2 = `## ${text}`;
-    else if (/^P3\b/i.test(text)) headings.P3 = `## ${text}`;
-    else if (/^done\b/i.test(text)) headings.Done = `## ${text}`;
-  }
-  return headings;
+function detectExistingCanonicalHeadings() {
+  return { ...CANONICAL_HEADINGS };
 }
 
 /**
