@@ -403,8 +403,8 @@ function renderTaskCard(task: TaskItem) {
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-title-row">
-        <h3 class="card-title">${esc(task.title)}</h3>
         <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
+        <h3 class="card-title">${esc(task.title)}</h3>
       </div>
 
       ${task.details.length > 0
@@ -442,13 +442,13 @@ function renderTaskCard(task: TaskItem) {
                 ✓ Mark Done
                </button>
                ${canMsg
-          ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+        ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
                      ${isBusy ? 'Sending...' : 'Dive In'}
                     </button>`
-          : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
+        : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                      Copy Prompt
                     </button>`
-        }`
+      }`
     }
         </div>
       </div>

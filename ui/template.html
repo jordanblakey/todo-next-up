@@ -409,8 +409,8 @@
 
     .card-title-row {
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
+      justify-content: flex-start;
+      align-items: center;
       gap: 8px;
     }
 
@@ -548,9 +548,14 @@
     }
 
     .type-label {
-      font-size: 11px;
-      color: var(--color-text-secondary, #9b9ba7);
-      text-transform: capitalize;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--color-text-secondary, #a1a1aa);
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 7px;
+      border-radius: 5px;
       flex-shrink: 0;
     }
 
@@ -559,25 +564,40 @@
       border-color: rgba(52, 211, 153, 0.5);
       color: #a7f3d0;
     }
-    .chip-tier-p0 strong { color: #6ee7b7; }
+
+    .chip-tier-p0 strong {
+      color: #6ee7b7;
+    }
+
     .chip-tier-p1 {
       background: rgba(0, 174, 255, 0.22);
       border-color: rgba(56, 189, 248, 0.78);
       color: #bae6fd;
     }
-    .chip-tier-p1 strong { color: #38bdf8; }
+
+    .chip-tier-p1 strong {
+      color: #38bdf8;
+    }
+
     .chip-tier-p2 {
       background: rgba(139, 92, 246, 0.14);
       border-color: rgba(167, 139, 250, 0.45);
       color: #ddd6fe;
     }
-    .chip-tier-p2 strong { color: #c4b5fd; }
+
+    .chip-tier-p2 strong {
+      color: #c4b5fd;
+    }
+
     .chip-tier-p3 {
       background: rgba(113, 113, 122, 0.14);
       border-color: rgba(161, 161, 170, 0.35);
       color: #d4d4d8;
     }
-    .chip-tier-p3 strong { color: #a1a1aa; }
+
+    .chip-tier-p3 strong {
+      color: #a1a1aa;
+    }
 
     .card-footer {
       display: flex;
