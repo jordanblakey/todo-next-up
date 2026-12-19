@@ -397,16 +397,9 @@ function renderTaskCard(task: TaskItem) {
   const impact = task.meta.impact || 'P2';
   const joy = Number(task.meta.fun) || 3;
   const joyTier = joy >= 5 ? 'p0' : joy === 4 ? 'p1' : joy === 3 ? 'p2' : 'p3';
-  const sectionLabel = task.section.replace(/^P[0-3]\s*[—–-]\s*/i, '');
 
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
-      <div class="card-top">
-        <div class="card-left">
-          <span class="section-tag" title="Section in TODO.md">${esc(sectionLabel)}</span>
-        </div>
-      </div>
-
       <div class="card-title-row">
         <h3 class="card-title">${esc(task.title)}</h3>
       </div>
@@ -481,7 +474,10 @@ function render() {
   root.innerHTML = `
     <header class="header">
       <div class="header-row">
-        <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
+        <div class="header-title-wrap">
+          <h1 class="title">TODO.md Next</h1>
+          <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
+        </div>
         <div class="header-controls">
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug ▾</button>
