@@ -402,6 +402,9 @@ function renderTaskCard(task: TaskItem) {
 
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
+      <div class="card-top">
+        <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
+      </div>
       <div class="card-title-row">
         <h3 class="card-title">${esc(task.title)}</h3>
       </div>
@@ -425,7 +428,6 @@ function renderTaskCard(task: TaskItem) {
     }
 
       <div class="chips-row">
-        <span class="chip chip-type chip-type-${esc(type)}" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${esc(type)}</span>
         <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">Joy: <strong>${joy}/5</strong></span>
         <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">Impact: <strong>${esc(impact)}</strong></span>
         <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">Energy: <strong>${esc(task.meta.effort)}</strong></span>
