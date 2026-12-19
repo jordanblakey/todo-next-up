@@ -778,10 +778,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   `}function Y(){let t=document.getElementById("app");if(!t)return;if(!j){t.innerHTML='<div class="empty-state">Loading TODO.md...</div>';return}let r=j.doneTasks||[],n=j.allOpen.length>5||r.length>0,i=Nt?j.allOpen:j.top5,e=Math.max(0,j.allOpen.length-5),o=[e>0?`${e} more`:"",r.length>0?`${r.length} done`:""].filter(Boolean);t.innerHTML=`
     <header class="header">
       <div class="header-row">
-        <div class="header-title-wrap">
-          <h1 class="title">TODO.md Next</h1>
-          <span class="stats">${j.totalOpen} open \xB7 ${j.doneCount} done</span>
-        </div>
+        <span class="stats">${j.totalOpen} open \xB7 ${j.doneCount} done</span>
         <div class="header-controls">
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug \u25BE</button>

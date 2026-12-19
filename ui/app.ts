@@ -481,10 +481,7 @@ function render() {
   root.innerHTML = `
     <header class="header">
       <div class="header-row">
-        <div class="header-title-wrap">
-          <h1 class="title">TODO.md Next</h1>
-          <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
-        </div>
+        <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         <div class="header-controls">
           <div class="debug-wrap">
             <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug ▾</button>
