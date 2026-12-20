@@ -1003,7 +1003,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   <rect x="56" y="68" width="20" height="10" rx="5" fill="#94A3B8"/>
   <circle cx="90" cy="88" r="30" fill="#2563EB" stroke="#0F172A" stroke-width="5"/>
   <path d="M81 73L105 88L81 103V73Z" fill="#FFFFFF"/>
-</svg>`;function Y(){let t=document.getElementById("app");if(!t)return;if(!j){t.innerHTML='<div class="empty-state">Loading TODO.md...</div>';return}let r=j.doneTasks||[],n=j.allOpen.length>5||r.length>0,i=Ut?j.allOpen:j.top5,e=Math.max(0,j.allOpen.length-5),o=[e>0?`${e} more`:"",r.length>0?`${r.length} done`:""].filter(Boolean);t.innerHTML=`
+</svg>`;function Y(){let t=document.getElementById("app");if(!t)return;if(!j){t.innerHTML='<div class="empty-state">Loading TODO.md...</div>';return}let r=j.doneTasks||[],n=Ut?j.allOpen:j.top5,i=Math.max(0,j.allOpen.length-j.top5.length),e=i>0||r.length>0,o=[i>0?`${i} more`:"",r.length>0?`${r.length} done`:""].filter(Boolean);t.innerHTML=`
     <header class="header">
       <div class="header-row">
         <div class="header-title-wrap">
@@ -1054,10 +1054,10 @@ container holding the app. Specify either width or maxWidth, and either height o
     ${Nr?`<div class="toast toast-${Nr.kind}">${C(Nr.text)}</div>`:""}
 
     <main class="list">
-      ${i.length===0?'<div class="empty-state">No open tasks in TODO.md!</div>':i.map((a,c)=>wm(a,c===0||!!a.inProgress)).join("")}
+      ${n.length===0?'<div class="empty-state">No open tasks in TODO.md!</div>':n.map((a,c)=>wm(a,c===0||!!a.inProgress)).join("")}
       ${Ut&&r.length>0?`<div class="done-divider"><span>Done (${r.length})</span></div>
          ${r.map(a=>wm(a)).join("")}`:""}
-      ${n?`<button id="show-more-btn" class="btn-secondary show-more-btn" title="${Ut?"Collapse back to the Top 5 recommendations":"Expand to see remaining open tasks and completed items"}">
+      ${e?`<button id="show-more-btn" class="btn-secondary show-more-btn" title="${Ut?"Collapse back to the Top 5 recommendations":"Expand to see remaining open tasks and completed items"}">
             ${Ut?"Show Less \u25B4":`Show More (${o.join(" \xB7 ")}) \u25BE`}
            </button>`:""}
     </main>

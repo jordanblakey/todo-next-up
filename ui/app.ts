@@ -566,9 +566,9 @@ function render() {
   }
 
   const doneTasks = board.doneTasks || [];
-  const hasMore = board.allOpen.length > 5 || doneTasks.length > 0;
   const items = showAll ? board.allOpen : board.top5;
-  const extraOpen = Math.max(0, board.allOpen.length - 5);
+  const extraOpen = Math.max(0, board.allOpen.length - board.top5.length);
+  const hasMore = extraOpen > 0 || doneTasks.length > 0;
   const moreParts = [
     extraOpen > 0 ? `${extraOpen} more` : '',
     doneTasks.length > 0 ? `${doneTasks.length} done` : '',
