@@ -90,7 +90,7 @@ function inferImpactFromSection(section) {
 /**
  * Heuristically estimate effort, time, fun, and impact (P0-P3) when metadata is absent.
  */
-function estimateTaskMeta(cleanBody, details, section) {
+export function estimateTaskMeta(cleanBody, details, section) {
   const text = `${cleanBody} ${(details || []).join(' ')}`.toLowerCase();
   const detailCount = (details || []).length;
 
@@ -189,6 +189,35 @@ function parseLegacySuffix(body, section) {
   };
 }
 
+function parseTagContent(tagContent, section) {
+  const pairs = tagContent.split('|').map((p) => p.trim()).filter(Boolean);
+  const raw = {};
+  for (const pair of pairs) {
+    const idx = pair.indexOf(':');
+    if (idx === -1) continue;
+    const k = pair.slice(0, idx).trim().toLowerCase();
+    const v = pair.slice(idx + 1).trim();
+    raw[k] = v;
+  }
+
+  const effort = normalizeEffort(raw.energy ?? raw.effort);
+  const time = normalizeTime(raw.time, effort);
+  const fun = clampRating(raw.joy ?? raw.fun, 3);
+  const impact = normalizeImpact(raw.impact ?? raw.imp, inferImpactFromSection(section));
+  const conv = raw.conv || null;
+
+  return {
+    effort,
+    time,
+    fun,
+    impact,
+    conv,
+    type: raw.type ? normalizeType(raw.type) : null,
+    // A leading "~" (or a missing time) marks a rough fallback guess awaiting a real estimate.
+    timeApprox: !raw.time || String(raw.time).trim().startsWith('~'),
+  };
+}
+
 /**
  * Parse standard `todo: [effort:S | time:2h | fun:3 | impact:P0 | conv:abc]` tag
  * whether placed right after **Title** or at the end of the line.
@@ -216,52 +245,25 @@ function parseStandardSuffix(body, section) {
 
   if (!tagContent) return null;
 
-  const pairs = tagContent.split('|').map((p) => p.trim()).filter(Boolean);
-  const raw = {};
-  for (const pair of pairs) {
-    const idx = pair.indexOf(':');
-    if (idx === -1) continue;
-    const k = pair.slice(0, idx).trim().toLowerCase();
-    const v = pair.slice(idx + 1).trim();
-    raw[k] = v;
-  }
-
-  const effort = normalizeEffort(raw.energy ?? raw.effort);
-  const time = normalizeTime(raw.time, effort);
-  const fun = clampRating(raw.joy ?? raw.fun, 3);
-  const impact = normalizeImpact(raw.impact ?? raw.imp, inferImpactFromSection(section));
-  const conv = raw.conv || null;
-
   return {
     cleanBody,
-    meta: {
-      effort,
-      time,
-      fun,
-      impact,
-      conv,
-      type: raw.type ? normalizeType(raw.type) : null,
-      // A leading "~" (or a missing time) marks a rough fallback guess awaiting a real estimate.
-      timeApprox: !raw.time || String(raw.time).trim().startsWith('~'),
-    },
+    meta: parseTagContent(tagContent, section),
   };
 }
 
 /**
- * Format a task line with the `todo: [...]` annotation placed right after **Title**.
- * If the task is unbolded, automatically bolds the title portion.
+ * Format the task header line (bolding the title portion if unbolded) without inline annotation.
  */
-export function formatTaskLine(checkbox, cleanBody, meta) {
-  const tag = formatStandardSuffix(meta);
+export function formatTaskHeader(checkbox, cleanBody) {
   const boldSplit = cleanBody.match(/^(\*\*[^*]+\*\*)(.*)$/);
   if (boldSplit) {
     const titlePart = boldSplit[1].trim();
     const rest = boldSplit[2].trim();
     if (rest) {
       const normalizedRest = /^[—–:-]/.test(rest) ? rest : `— ${rest}`;
-      return `- ${checkbox} ${titlePart} — ${tag} ${normalizedRest}`;
+      return `- ${checkbox} ${titlePart} ${normalizedRest}`;
     }
-    return `- ${checkbox} ${titlePart} — ${tag}`;
+    return `- ${checkbox} ${titlePart}`;
   }
 
   // Unbolded messy item: split on " — ", " - ", or ": " if present, otherwise bold the whole line
@@ -269,9 +271,30 @@ export function formatTaskLine(checkbox, cleanBody, meta) {
   if (sepMatch) {
     const titlePart = `**${sepMatch[1].trim()}**`;
     const rest = sepMatch[2].trim();
-    return `- ${checkbox} ${titlePart} — ${tag} — ${rest}`;
+    return `- ${checkbox} ${titlePart} — ${rest}`;
   }
-  return `- ${checkbox} **${cleanBody.trim()}** — ${tag}`;
+  return `- ${checkbox} **${cleanBody.trim()}**`;
+}
+
+/**
+ * Format the indented annotation line (`  - \`todo: [...]\``).
+ */
+export function formatTaskAnnotation(meta) {
+  return `  - ${formatStandardSuffix(meta)}`;
+}
+
+/**
+ * Format a task as [headerLine, annotationLine].
+ */
+export function formatTaskLines(checkbox, cleanBody, meta) {
+  return [formatTaskHeader(checkbox, cleanBody), formatTaskAnnotation(meta)];
+}
+
+/**
+ * Legacy single-line helper kept for callers expecting a single header string.
+ */
+export function formatTaskLine(checkbox, cleanBody, meta) {
+  return formatTaskHeader(checkbox, cleanBody);
 }
 
 export const TASK_TYPES = ['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research'];
@@ -443,6 +466,7 @@ function parseLinesToModel(filePath, exists, eol, lines) {
       activeTask = {
         id: '',
         lineIndex: i,
+        metaLineIndex: null,
         section: currentSection,
         done,
         inProgress,
@@ -465,7 +489,15 @@ function parseLinesToModel(filePath, exists, eol, lines) {
     // Collect indented detail lines belonging to the active task
     if (activeTask) {
       if (/^\s+\S/.test(line)) {
-        activeTask.details.push(line.trim());
+        const metaLineMatch = line.match(/^\s+(?:[-*]\s+)?`todo:\s*\[([^\]]+)\]`\s*$/);
+        if (metaLineMatch && !activeTask.meta) {
+          activeTask.meta = parseTagContent(metaLineMatch[1], activeTask.section);
+          activeTask.standardized = true;
+          activeTask.estimated = false;
+          activeTask.metaLineIndex = i;
+        } else {
+          activeTask.details.push(line.trim());
+        }
       } else if (line.trim() === '') {
         activeTask = null;
       } else {
@@ -609,7 +641,7 @@ function coerceProseParagraphs(lines) {
       for (const part of parts) {
         const meta = estimateTaskMeta(part, [], currentSection);
         if (inDone) meta.conv = null;
-        out.push(formatTaskLine(checkbox, part, meta));
+        out.push(...formatTaskLines(checkbox, part, meta));
       }
       changed = true;
     } else {
@@ -652,8 +684,7 @@ function buildCanonicalDocument(parsed) {
   for (const task of parsed.tasks) {
     const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
     const meta = task.done ? { ...task.meta, conv: null } : task.meta;
-    const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
-    const block = [formattedLine, ...task.details.map((d) => `  ${d}`)];
+    const block = [...formatTaskLines(checkbox, task.cleanBody, meta), ...task.details.map((d) => `  ${d}`)];
 
     if (task.done) {
       buckets.Done.push(...block);
@@ -710,15 +741,26 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
   let newLines = [...parsed.lines];
   let changed = false;
 
-  for (const task of parsed.tasks) {
+  const sortedTasks = [...parsed.tasks].sort((a, b) => b.lineIndex - a.lineIndex);
+  for (const task of sortedTasks) {
     const shouldWrite = triageOnly ? !task.standardized && task.inTriage : task._dirty;
     if (!shouldWrite) continue;
 
     const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
     const meta = task.done ? { ...task.meta, conv: null } : task.meta;
-    const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
-    if (newLines[task.lineIndex] !== formattedLine) {
-      newLines[task.lineIndex] = formattedLine;
+    const headerLine = formatTaskHeader(checkbox, task.cleanBody);
+    const annotationLine = formatTaskAnnotation(meta);
+    if (newLines[task.lineIndex] !== headerLine) {
+      newLines[task.lineIndex] = headerLine;
+      changed = true;
+    }
+    if (task.metaLineIndex !== null && task.metaLineIndex !== undefined) {
+      if (newLines[task.metaLineIndex] !== annotationLine) {
+        newLines[task.metaLineIndex] = annotationLine;
+        changed = true;
+      }
+    } else {
+      newLines.splice(task.lineIndex + 1, 0, annotationLine);
       changed = true;
     }
   }

@@ -67,6 +67,8 @@ let busyTaskId: string | null = null;
 let enteringTaskId: string | null = null;
 let editingCell: { taskId: string; field: 'type' | 'fun' | 'impact' | 'effort' | 'time' } | null = null;
 let debugOpen = false;
+let addModalOpen = false;
+let addSubmitting = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
 let toastTimer: number | null = null;
 
@@ -86,6 +88,23 @@ function esc(str: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function formatDisplayPath(fullPath: string, maxLen = 32): string {
+  if (!fullPath || fullPath.length <= maxLen) return fullPath;
+  const sep = fullPath.includes('\\') ? '\\' : '/';
+  const parts = fullPath.split(/[\\/]+/).filter(Boolean);
+  if (parts.length <= 2) return `…${fullPath.slice(-(maxLen - 1))}`;
+  const kept: string[] = [];
+  let len = 0;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const seg = parts[i];
+    const nextLen = len === 0 ? seg.length : len + 1 + seg.length;
+    if (kept.length >= 2 && nextLen > maxLen - 2) break;
+    kept.unshift(seg);
+    len = nextLen;
+  }
+  return `…${sep}${kept.join(sep)}`;
 }
 
 function formatDetailHtml(raw: string): string {
@@ -110,26 +129,6 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   if (res.structuredContent) {
     board = res.structuredContent as unknown as BoardPayload;
     render();
-  }
-}
-
-async function handleToggleAutoTriage() {
-  if (!board) return;
-  try {
-    const next = board.autoTriage === false;
-    const res = await callTool('set_auto_triage', {
-      enabled: next,
-      todoPath: board.todoPath,
-      energy: board.energy,
-      availableTime: board.availableTime,
-    });
-    if (res.structuredContent) {
-      board = res.structuredContent as unknown as BoardPayload;
-      showToast(`Auto-Triage ${next ? 'ON' : 'OFF'}`, 'info');
-      render();
-    }
-  } catch (err: any) {
-    showToast(`Toggle failed: ${err?.message || err}`, 'err');
   }
 }
 
@@ -179,6 +178,7 @@ async function animateCardOut(triggerEl: HTMLElement, className: 'card-leaving' 
 }
 
 async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
+  if (busyTaskId !== null) return;
   try {
     busyTaskId = taskId;
     const [res] = await Promise.all([
@@ -222,6 +222,7 @@ async function handleReopenTask(taskId: string, triggerEl: HTMLElement) {
 }
 
 async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
+  if (busyTaskId !== null) return;
   try {
     busyTaskId = taskId;
     launchConfetti(triggerEl);
@@ -249,6 +250,7 @@ async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
 }
 
 async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) {
+  if (busyTaskId !== null) return;
   try {
     busyTaskId = taskId;
     render();
@@ -492,7 +494,6 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
       <div class="card-title-row">
         <button class="type-label type-btn" data-action="edit-dim" data-id="${esc(task.id)}" data-field="type" title="Type: ${esc(type)} (click to change)" ${isBusy ? 'disabled' : ''}>${typeIcon(type)}</button>
         <h3 class="card-title">${esc(task.title)}</h3>
-        ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md">In Progress</span>` : ''}
       </div>
 
       ${task.details.length > 0
@@ -522,6 +523,7 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
       ${renderDimPicker(task)}
 
       <div class="card-footer">
+        ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md"><span class="in-progress-dot" aria-hidden="true"></span>In Progress</span>` : ''}
         <div class="footer-actions">
           ${task.done
       ? `<button class="btn-secondary" data-action="reopen-task" data-id="${esc(task.id)}" title="Reopen this task ([ ]) in TODO.md" ${isBusy ? 'disabled' : ''}>
@@ -555,6 +557,30 @@ const HEADER_LOGO = `<svg class="header-logo" viewBox="0 0 128 128" width="24" h
   <circle cx="90" cy="88" r="30" fill="#2563EB" stroke="#0F172A" stroke-width="5"/>
   <path d="M81 73L105 88L81 103V73Z" fill="#FFFFFF"/>
 </svg>`;
+
+function renderAddModal() {
+  if (!addModalOpen) return '';
+  return `
+    <div id="add-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="add-modal-title" class="modal-title">Add New Todo</h2>
+          <button id="add-modal-close" type="button" class="btn-ghost btn-sm" title="Close">✕</button>
+        </div>
+        <form id="add-todo-form" class="modal-form">
+          <label class="modal-field">
+            <input id="add-title" class="modal-input" type="text" placeholder="Bang out a quick todo idea..." required ${addSubmitting ? 'disabled' : ''} />
+            <span class="stats">Press Enter to add — Type, Joy, Impact, Energy &amp; Time are auto-estimated.</span>
+          </label>
+          <div class="modal-footer">
+            <button id="add-modal-cancel" type="button" class="btn-ghost" ${addSubmitting ? 'disabled' : ''}>Cancel</button>
+            <button id="add-modal-submit" type="submit" class="btn-primary" ${addSubmitting ? 'disabled' : ''}>${addSubmitting ? 'Adding...' : 'Add Todo'}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+}
 
 function render() {
   const root = document.getElementById('app');
@@ -591,6 +617,7 @@ function render() {
                     <div class="debug-info">
                       <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
                       <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
+                      <div>Poll: <strong>${esc(lastPollInfo)}</strong></div>
                     </div>
                   </div>`
       : ''
@@ -601,16 +628,14 @@ function render() {
 
       <div class="subtitle" title="Active TODO.md datastore: ${esc(board.todoPath)}">
         ${board.discoveredPaths && board.discoveredPaths.length > 1
-      ? `<select id="path-select" title="Switch between discovered TODO.md files in ~/Projects (auto-polls every 1s for edits)">
+      ? `<select id="path-select" title="${esc(board.todoPath)} — switch between discovered TODO.md files in ~/Projects">
               ${board.discoveredPaths
-        .map((p) => `<option value="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(p)}</option>`)
+        .map((p) => `<option value="${esc(p)}" title="${esc(p)}" ${p === board!.todoPath ? 'selected' : ''}>${esc(formatDisplayPath(p))}</option>`)
         .join('')}
              </select>`
-      : `<code>${esc(board.todoPath)}</code>`
+      : `<code title="${esc(board.todoPath)}">${esc(formatDisplayPath(board.todoPath))}</code>`
     }
-        <button id="triage-btn" class="btn-secondary" title="Auto-Triage (${board.autoTriage !== false ? 'ON' : 'OFF'}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
-          ${board.autoTriage !== false ? 'Auto-Triage: ON' : 'Auto-Triage: OFF'}
-        </button>
+        <button id="open-file-btn" class="btn-secondary btn-icon-sq" style="display:inline-flex;align-items:center;justify-content:center;align-self:stretch;padding:0 8px;" title="Open ${esc(board.todoPath)} in your editor for direct editing" aria-label="Open TODO.md for direct editing"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5H13.5V6.5"/><path d="M7 9L13.5 2.5"/><path d="M12.5 9.5V12.5C12.5 13.05 12.05 13.5 11.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V4.5C2.5 3.95 2.95 3.5 3.5 3.5H6.5"/></svg></button>
       </div>
 
       <div class="filter-bar">
@@ -637,9 +662,14 @@ function render() {
     ${toastMsg ? `<div class="toast toast-${toastMsg.kind}">${esc(toastMsg.text)}</div>` : ''}
 
     <main class="list">
+      <button id="add-todo-btn" class="btn-secondary show-more-btn" title="Add a new todo item to TODO.md">+ Add Todo</button>
       ${items.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
-      : items.map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')
+      : showAll && hasMore
+        ? `${items.slice(0, 4).map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')}
+           <button class="btn-secondary show-more-btn" data-action="toggle-show-all" title="Collapse back to the Top 5 recommendations">Show Less ▴</button>
+           ${items.slice(4).map((t) => renderTaskCard(t, Boolean(t.inProgress))).join('')}`
+        : items.map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')
     }
       ${showAll && doneTasks.length > 0
       ? `<div class="done-divider"><span>Done (${doneTasks.length})</span></div>
@@ -647,12 +677,13 @@ function render() {
       : ''
     }
       ${hasMore
-      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see remaining open tasks and completed items'}">
+      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" data-action="toggle-show-all" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see remaining open tasks and completed items'}">
             ${showAll ? 'Show Less ▴' : `Show More (${moreParts.join(' · ')}) ▾`}
            </button>`
       : ''
     }
     </main>
+    ${renderAddModal()}
   `;
 
   // Wire header controls
@@ -672,16 +703,80 @@ function render() {
       refreshBoard({ availableTime });
     });
   });
-  document.getElementById('triage-btn')?.addEventListener('click', handleToggleAutoTriage);
-  document.getElementById('show-more-btn')?.addEventListener('click', () => {
-    showAll = !showAll;
-    render();
+  document.getElementById('open-file-btn')?.addEventListener('click', async () => {
+    if (!board?.todoPath) return;
+    try {
+      await callTool('open_todo_file', { todoPath: board.todoPath });
+      showToast('Opened TODO.md for editing', 'ok');
+    } catch (err: any) {
+      showToast(`Open failed: ${err?.message || err}`, 'err');
+    }
+  });
+  root.querySelectorAll('[data-action="toggle-show-all"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      showAll = !showAll;
+      render();
+    });
   });
   document.getElementById('debug-toggle')?.addEventListener('click', () => {
     debugOpen = !debugOpen;
     render();
   });
   document.getElementById('debug-rebuild-btn')?.addEventListener('click', handleRebuildAndReload);
+
+  document.getElementById('add-todo-btn')?.addEventListener('click', () => {
+    debugOpen = false;
+    addModalOpen = true;
+    render();
+    (document.getElementById('add-title') as HTMLInputElement | null)?.focus();
+  });
+
+  if (addModalOpen) {
+    const closeAddModal = () => {
+      if (addSubmitting) return;
+      addModalOpen = false;
+      render();
+    };
+    document.getElementById('add-modal-close')?.addEventListener('click', closeAddModal);
+    document.getElementById('add-modal-cancel')?.addEventListener('click', closeAddModal);
+    document.getElementById('add-modal-backdrop')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeAddModal();
+    });
+    document.getElementById('add-todo-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (addSubmitting) return;
+      const titleInput = document.getElementById('add-title') as HTMLInputElement | null;
+      const title = (titleInput?.value || '').trim();
+      if (!title) {
+        titleInput?.focus();
+        return;
+      }
+      addSubmitting = true;
+      const submitBtn = document.getElementById('add-modal-submit') as HTMLButtonElement | null;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Adding...';
+      }
+      try {
+        const res = await callTool('add_todo', {
+          todoPath: board?.todoPath,
+          energy: board?.energy,
+          availableTime: board?.availableTime,
+          title,
+        });
+        if (res.structuredContent) {
+          board = res.structuredContent as unknown as BoardPayload;
+        }
+        addModalOpen = false;
+        showToast(`Added "${title}"`, 'ok');
+      } catch (err: any) {
+        showToast(`Add failed: ${err?.message || err}`, 'err');
+      } finally {
+        addSubmitting = false;
+        render();
+      }
+    });
+  }
 
   // Wire task actions
   root.querySelectorAll('[data-action]').forEach((el) => {
@@ -698,6 +793,9 @@ function render() {
     }
 
     el.addEventListener('click', async () => {
+      if (action === 'toggle-show-all') {
+        return;
+      }
       const task = board?.allOpen.find((t) => t.id === id) || board?.doneTasks?.find((t) => t.id === id);
       if (action === 'toggle-details') {
         if (expandedDetails.has(id)) expandedDetails.delete(id);
@@ -781,45 +879,75 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 let pollingInFlight = false;
+let lastPollInfo = 'not yet';
+
+async function runPollOnce() {
+  if (!board?.todoPath) {
+    lastPollInfo = 'skipped (no todoPath)';
+    return;
+  }
+  if (document.visibilityState !== 'visible') {
+    lastPollInfo = 'skipped (hidden)';
+    return;
+  }
+  if (busyTaskId !== null || debugOpen || addModalOpen || pollingInFlight) {
+    return;
+  }
+  pollingInFlight = true;
+  try {
+    const res = await callTool('poll_todo', {
+      todoPath: board.todoPath,
+      lastMtimeMs: board.mtimeMs ?? 0,
+      energy: board.energy,
+      availableTime: board.availableTime,
+    });
+    const sc = res.structuredContent as any;
+    const t = new Date().toLocaleTimeString();
+    if (busyTaskId !== null) return;
+    if (sc?.changed && sc.board) {
+      board = sc.board as BoardPayload;
+      lastPollInfo = `${t} (changed)`;
+      render();
+    } else {
+      lastPollInfo = `${t} (unchanged)`;
+    }
+  } catch (err: any) {
+    lastPollInfo = `err: ${err?.message || err}`;
+  } finally {
+    pollingInFlight = false;
+  }
+}
 
 function startPolling() {
   const prev = (window as any).__TODO_NEXT_POLL__;
   if (prev) window.clearInterval(prev);
 
-  (window as any).__TODO_NEXT_POLL__ = window.setInterval(async () => {
-    if (
-      pollingInFlight ||
-      !board?.todoPath ||
-      board.autoPoll === false ||
-      document.visibilityState !== 'visible' ||
-      busyTaskId !== null ||
-      debugOpen
-    ) {
-      return;
-    }
-    pollingInFlight = true;
-    try {
-      const res = await callTool('poll_todo', {
-        todoPath: board.todoPath,
-        lastMtimeMs: board.mtimeMs ?? 0,
-        energy: board.energy,
-        availableTime: board.availableTime,
-      });
-      const sc = res.structuredContent as any;
-      if (sc?.changed && sc.board) {
-        board = sc.board as BoardPayload;
-        render();
-      }
-    } catch {
-      // Ignore transient poll errors
-    } finally {
-      pollingInFlight = false;
-    }
+  (window as any).__TODO_NEXT_POLL__ = window.setInterval(() => {
+    void runPollOnce();
   }, 1000);
+
+  if (!(window as any).__TODO_NEXT_VIS_BOUND__) {
+    (window as any).__TODO_NEXT_VIS_BOUND__ = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void runPollOnce();
+    });
+    window.addEventListener('focus', () => {
+      void runPollOnce();
+    });
+  }
 }
 
 async function init() {
   (window as any).__TODO_NEXT_HOT_SEQ__ = Number((window as any).__TODO_NEXT_HOT_SEQ__ || 0) + 1;
+  if (!(window as any).__TODO_NEXT_ESC_BOUND__) {
+    (window as any).__TODO_NEXT_ESC_BOUND__ = true;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && addModalOpen && !addSubmitting) {
+        addModalOpen = false;
+        render();
+      }
+    });
+  }
   if (!existingApp) {
     await app.connect();
     const ctx = app.getHostContext();

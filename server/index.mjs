@@ -15,7 +15,9 @@ import {
   normalizeImpact,
   normalizeType,
   clampRating,
-  formatTaskLine,
+  formatTaskHeader,
+  formatTaskAnnotation,
+  estimateTaskMeta,
 } from './todo-parser.mjs';
 import { prioritizeTasks, ENERGY_LEVELS, TIME_AVAIL_OPTIONS } from './prioritizer.mjs';
 
@@ -48,6 +50,24 @@ async function saveState(patch) {
   await fs.mkdir(DATA_DIR, { recursive: true });
   await fs.writeFile(STATE_PATH, JSON.stringify(next, null, 2), 'utf8');
   return next;
+}
+
+const todoWriteQueues = new Map();
+async function withTodoWriteLock(filePath, fn) {
+  const key = path.resolve(filePath || '');
+  const prev = todoWriteQueues.get(key) || Promise.resolve();
+  let release;
+  const cur = new Promise((r) => { release = r; });
+  todoWriteQueues.set(key, prev.then(() => cur));
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (todoWriteQueues.get(key) === cur) {
+      todoWriteQueues.delete(key);
+    }
+  }
 }
 
 /**
@@ -169,7 +189,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep })
   const activeTime = TIME_AVAIL_OPTIONS.includes(availableTime)
     ? availableTime
     : (TIME_AVAIL_OPTIONS.includes(state.availableTime) ? state.availableTime : '2h+');
-  const shouldAutoTriage = autoSweep !== undefined ? autoSweep : (state.autoTriage !== false);
+  const shouldAutoTriage = autoSweep !== undefined ? autoSweep : true;
   if (energy || availableTime) {
     await saveState({
       ...(energy ? { energy: activeEnergy } : {}),
@@ -208,8 +228,8 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep })
     discoveredPaths,
     energy: prioritized.energy,
     availableTime: prioritized.availableTime,
-    autoPoll: state.autoPoll !== false,
-    autoTriage: state.autoTriage !== false,
+    autoPoll: true,
+    autoTriage: true,
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     unestimatedCount: parsed.tasks.filter((t) => !t.done && t.meta.timeApprox).length,
@@ -374,49 +394,217 @@ server.registerTool(
   },
   async (args) => {
     const resolvedPath = await getActiveTodoPath(args.todoPath);
-    const parsed = await parseTodoFile(resolvedPath);
-    const task = parsed.tasks.find((t) => t.id === args.taskId);
-    if (!task) {
-      throw new Error(`Task ${args.taskId} not found in ${resolvedPath}`);
-    }
-
-    if (args.type !== undefined) task.meta.type = normalizeType(args.type, task.meta.type);
-    if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
-    if (args.time !== undefined) {
-      task.meta.time = normalizeTime(args.time, task.meta.effort);
-      task.meta.timeApprox = false;
-    }
-    if (args.fun !== undefined) task.meta.fun = clampRating(args.fun, task.meta.fun);
-    if (args.impact !== undefined) task.meta.impact = normalizeImpact(args.impact, task.meta.impact);
-
-    if (args.done !== undefined || args.inProgress !== undefined) {
-      if (args.done !== undefined) {
-        task.done = args.done;
-        if (args.done) task.inProgress = false;
+    return withTodoWriteLock(resolvedPath, async () => {
+      const parsed = await parseTodoFile(resolvedPath);
+      const task = parsed.tasks.find((t) => t.id === args.taskId);
+      if (!task) {
+        throw new Error(`Task ${args.taskId} not found in ${resolvedPath}`);
       }
-      if (args.inProgress !== undefined) {
-        task.inProgress = args.inProgress;
-        if (args.inProgress) task.done = false;
-      }
-      const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
-      if (task.done) {
-        task.meta.conv = null;
-      }
-      parsed.lines[task.lineIndex] = formatTaskLine(checkbox, task.cleanBody, task.meta);
-      await fs.writeFile(parsed.filePath, parsed.lines.join(parsed.eol), 'utf8');
-    } else {
-      task._dirty = true;
-      await writeStandardizedTodo(parsed, { standardizeAll: false });
-    }
 
-    const board = await buildBoardPayload({
-      todoPath: resolvedPath,
-      energy: args.energy,
-      availableTime: args.availableTime,
+      if (args.type !== undefined) task.meta.type = normalizeType(args.type, task.meta.type);
+      if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
+      if (args.time !== undefined) {
+        task.meta.time = normalizeTime(args.time, task.meta.effort);
+        task.meta.timeApprox = false;
+      }
+      if (args.fun !== undefined) task.meta.fun = clampRating(args.fun, task.meta.fun);
+      if (args.impact !== undefined) task.meta.impact = normalizeImpact(args.impact, task.meta.impact);
+
+      if (args.done !== undefined || args.inProgress !== undefined) {
+        if (args.done !== undefined) {
+          task.done = args.done;
+          if (args.done) task.inProgress = false;
+        }
+        if (args.inProgress !== undefined) {
+          task.inProgress = args.inProgress;
+          if (args.inProgress) task.done = false;
+        }
+        const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
+        if (task.done) {
+          task.meta.conv = null;
+        }
+        const headerLine = formatTaskHeader(checkbox, task.cleanBody);
+        const annotationLine = formatTaskAnnotation(task.meta);
+        parsed.lines[task.lineIndex] = headerLine;
+        if (task.metaLineIndex !== null && task.metaLineIndex !== undefined) {
+          parsed.lines[task.metaLineIndex] = annotationLine;
+        } else {
+          parsed.lines.splice(task.lineIndex + 1, 0, annotationLine);
+        }
+        await fs.writeFile(parsed.filePath, parsed.lines.join(parsed.eol), 'utf8');
+      } else {
+        task._dirty = true;
+        await writeStandardizedTodo(parsed, { standardizeAll: false });
+      }
+
+      const board = await buildBoardPayload({
+        todoPath: resolvedPath,
+        energy: args.energy,
+        availableTime: args.availableTime,
+      });
+      return {
+        content: [{ type: 'text', text: `Updated task "${task.title}"` }],
+        structuredContent: board,
+      };
     });
+  },
+);
+
+// 3b. App-only tool: add a new task directly to TODO.md
+server.registerTool(
+  'add_todo',
+  {
+    title: 'Add Todo',
+    description: 'Creates a new standardized task in TODO.md under its Impact section.',
+    inputSchema: {
+      todoPath: z.string().optional(),
+      title: z.string().min(1),
+      details: z.string().optional(),
+      type: z.enum(['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research']).optional(),
+      effort: z.enum(['XS', 'S', 'M', 'L', 'XL']).optional(),
+      time: z.string().optional(),
+      fun: z.number().min(1).max(5).optional(),
+      impact: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args) => {
+    const cleanTitle = String(args.title || '').trim().replace(/\*\*/g, '');
+    if (!cleanTitle) {
+      throw new Error('Task title is required');
+    }
+    const resolvedPath = await getActiveTodoPath(args.todoPath);
+    return withTodoWriteLock(resolvedPath, async () => {
+      const parsed = await parseTodoFile(resolvedPath);
+      const detailLines = String(args.details || '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => (line.startsWith('- ') || line.startsWith('* ') ? line : `- ${line}`));
+
+      const estimated = estimateTaskMeta(`**${cleanTitle}**`, detailLines, 'Triage');
+      const effort = args.effort ? normalizeEffort(args.effort) : estimated.effort;
+      const time = args.time ? normalizeTime(args.time, effort) : estimated.time;
+      const impact = args.impact ? normalizeImpact(args.impact, estimated.impact) : estimated.impact;
+      const fun = args.fun !== undefined ? clampRating(args.fun, estimated.fun) : estimated.fun;
+      const type = args.type ? normalizeType(args.type, estimated.type) : estimated.type;
+
+      parsed.tasks.push({
+        id: `new:${Date.now()}`,
+        lineIndex: -1,
+        metaLineIndex: null,
+        section: impact,
+        done: false,
+        inProgress: false,
+        standardized: true,
+        estimated: false,
+        inTriage: false,
+        title: cleanTitle,
+        summary: detailLines[0] || '',
+        cleanBody: `**${cleanTitle}**`,
+        meta: {
+          effort,
+          time,
+          fun,
+          impact,
+          type,
+          conv: null,
+          timeApprox: !args.time,
+        },
+        details: detailLines,
+      });
+
+      await writeStandardizedTodo(parsed, { standardizeAll: true });
+
+      const board = await buildBoardPayload({
+        todoPath: resolvedPath,
+        energy: args.energy,
+        availableTime: args.availableTime,
+        autoSweep: false,
+      });
+      return {
+        content: [{ type: 'text', text: `Added task "${cleanTitle}"` }],
+        structuredContent: board,
+      };
+    });
+  },
+);
+
+// 3c. App-only tool: open the selected TODO.md file in the editor / OS handler for direct editing
+server.registerTool(
+  'open_todo_file',
+  {
+    title: 'Open TODO.md File',
+    description: 'Opens the selected TODO.md file in the IDE/editor for direct editing.',
+    inputSchema: {
+      todoPath: z.string().optional(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args = {}) => {
+    const resolvedPath = await getActiveTodoPath(args.todoPath);
+    const localIdeCmd = process.platform === 'win32' && process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Antigravity IDE', 'bin', 'antigravity-ide.cmd')
+      : null;
+    const editors = [
+      ...(localIdeCmd ? [{ cmd: localIdeCmd, args: ['--reuse-window', resolvedPath], isCmd: true }] : []),
+      { cmd: 'antigravity-ide', args: ['--reuse-window', resolvedPath], isCmd: process.platform === 'win32' },
+      { cmd: 'antigravity', args: ['--reuse-window', resolvedPath], isCmd: process.platform === 'win32' },
+      { cmd: 'code', args: ['--reuse-window', resolvedPath], isCmd: process.platform === 'win32' },
+    ];
+    let openedVia = null;
+
+    for (const entry of editors) {
+      try {
+        if (path.isAbsolute(entry.cmd)) {
+          await fs.access(entry.cmd);
+        }
+        if (process.platform === 'win32' && entry.isCmd) {
+          const quotedArgs = entry.args.map((a) => `"${a}"`).join(' ');
+          const inner = `"${entry.cmd}" ${quotedArgs}`;
+          await execFileAsync('cmd.exe', ['/d', '/s', '/c', `"${inner}"`], {
+            windowsHide: true,
+            windowsVerbatimArguments: true,
+            timeout: 8000,
+          });
+        } else {
+          await execFileAsync(entry.cmd, entry.args, {
+            windowsHide: true,
+            timeout: 8000,
+          });
+        }
+        openedVia = path.basename(entry.cmd);
+        break;
+      } catch {
+        // try next editor CLI
+      }
+    }
+
+    if (!openedVia) {
+      if (process.platform === 'win32') {
+        await execFileAsync('cmd', ['/c', 'start', '', resolvedPath], {
+          windowsHide: true,
+          timeout: 4000,
+        });
+        openedVia = 'start';
+      } else if (process.platform === 'darwin') {
+        await execFileAsync('open', [resolvedPath], { timeout: 4000 });
+        openedVia = 'open';
+      } else {
+        await execFileAsync('xdg-open', [resolvedPath], { timeout: 4000 });
+        openedVia = 'xdg-open';
+      }
+    }
+
     return {
-      content: [{ type: 'text', text: `Updated task "${task.title}"` }],
-      structuredContent: board,
+      content: [{ type: 'text', text: `Opened ${resolvedPath} (${openedVia})` }],
+      structuredContent: { opened: true, todoPath: resolvedPath, via: openedVia },
     };
   },
 );
