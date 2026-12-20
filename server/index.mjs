@@ -383,11 +383,17 @@ server.registerTool(
     if (args.fun !== undefined) task.meta.fun = clampRating(args.fun, task.meta.fun);
     if (args.impact !== undefined) task.meta.impact = normalizeImpact(args.impact, task.meta.impact);
 
-    if (args.done !== undefined) {
-      task.done = args.done;
-      const checkbox = args.done ? '[x]' : '[ ]';
-      if (args.done) {
-        // Clear tracked conversation when task is completed
+    if (args.done !== undefined || args.inProgress !== undefined) {
+      if (args.done !== undefined) {
+        task.done = args.done;
+        if (args.done) task.inProgress = false;
+      }
+      if (args.inProgress !== undefined) {
+        task.inProgress = args.inProgress;
+        if (args.inProgress) task.done = false;
+      }
+      const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
+      if (task.done) {
         task.meta.conv = null;
       }
       parsed.lines[task.lineIndex] = formatTaskLine(checkbox, task.cleanBody, task.meta);

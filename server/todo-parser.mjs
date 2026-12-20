@@ -422,11 +422,13 @@ function parseLinesToModel(filePath, exists, eol, lines) {
       continue;
     }
 
-    const taskMatch = line.match(/^(?:[-*]|\d+\.)\s+\[([ xX])\]\s+(.+)$/);
+    const taskMatch = line.match(/^(?:[-*]|\d+\.)\s+\[([ xX-])\]\s+(.+)$/);
     const plainBulletMatch = !taskMatch ? line.match(/^(?:[-*]|\d+\.)\s+(.+)$/) : null;
     if (taskMatch || plainBulletMatch) {
       const inDoneSection = /^done\b/i.test(currentSection);
-      const done = taskMatch ? taskMatch[1].toLowerCase() === 'x' : inDoneSection;
+      const mark = taskMatch ? taskMatch[1] : null;
+      const done = mark !== null ? mark.toLowerCase() === 'x' : inDoneSection;
+      const inProgress = mark === '-';
       const rawBody = (taskMatch ? taskMatch[2] : plainBulletMatch[1]).trim();
 
       let parsed = parseStandardSuffix(rawBody, currentSection);
@@ -443,6 +445,7 @@ function parseLinesToModel(filePath, exists, eol, lines) {
         lineIndex: i,
         section: currentSection,
         done,
+        inProgress,
         standardized,
         estimated,
         inTriage: /\btriage\b/i.test(currentSection),
@@ -647,7 +650,7 @@ function buildCanonicalDocument(parsed) {
 
   const buckets = { P0: [], P1: [], P2: [], P3: [], Done: [] };
   for (const task of parsed.tasks) {
-    const checkbox = task.done ? '[x]' : '[ ]';
+    const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
     const meta = task.done ? { ...task.meta, conv: null } : task.meta;
     const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
     const block = [formattedLine, ...task.details.map((d) => `  ${d}`)];
@@ -711,7 +714,7 @@ export async function writeStandardizedTodo(parsed, { standardizeAll = true, tri
     const shouldWrite = triageOnly ? !task.standardized && task.inTriage : task._dirty;
     if (!shouldWrite) continue;
 
-    const checkbox = task.done ? '[x]' : '[ ]';
+    const checkbox = task.done ? '[x]' : task.inProgress ? '[-]' : '[ ]';
     const meta = task.done ? { ...task.meta, conv: null } : task.meta;
     const formattedLine = formatTaskLine(checkbox, task.cleanBody, meta);
     if (newLines[task.lineIndex] !== formattedLine) {

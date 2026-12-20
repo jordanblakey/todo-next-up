@@ -16,6 +16,7 @@ interface TaskItem {
   id: string;
   section: string;
   done: boolean;
+  inProgress?: boolean;
   standardized: boolean;
   title: string;
   summary: string;
@@ -377,11 +378,21 @@ async function handleDiveIn(task: TaskItem) {
   try {
     busyTaskId = task.id;
     render();
+    const updRes = await callTool('update_todo_meta', {
+      todoPath: board?.todoPath,
+      energy: board?.energy,
+      availableTime: board?.availableTime,
+      taskId: task.id,
+      inProgress: true,
+    });
+    if (updRes.structuredContent) {
+      board = updRes.structuredContent as unknown as BoardPayload;
+    }
     await app.sendMessage({
       role: 'user',
       content: [{ type: 'text', text: buildTaskPrompt(task, board?.todoPath || 'TODO.md') }],
     });
-    showToast(`Sent "${task.title}" to current conversation`, 'ok');
+    showToast(`Marked in progress & sent "${task.title}"`, 'ok');
   } catch (err: any) {
     showToast(`Send failed: ${err?.message || err}`, 'err');
   } finally {
@@ -417,10 +428,11 @@ function renderTaskCard(task: TaskItem) {
   const joyTier = joy >= 5 ? 'p0' : joy === 4 ? 'p1' : joy === 3 ? 'p2' : 'p3';
 
   return `
-    <article class="card ${task.done ? 'card-done' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
+    <article class="card ${task.done ? 'card-done' : ''} ${task.inProgress ? 'card-in-progress' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-title-row">
         <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${typeIcon(type)}${esc(type)}</span>
         <h3 class="card-title">${esc(task.title)}</h3>
+        ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md">In Progress</span>` : ''}
       </div>
 
       ${task.details.length > 0

@@ -347,6 +347,22 @@
       transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.22s ease, border-width 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, opacity 0.22s ease 0.1s;
     }
 
+    .card.card-in-progress {
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .in-progress-badge {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 174, 255, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+
     .card.card-done {
       opacity: 0.65;
     }
