@@ -417,6 +417,7 @@ const CHIP_ICONS = {
   impact: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
   energy: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   time: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  plane: '<svg class="chip-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
 };
 
 function typeIcon(type: string): string {
@@ -477,8 +478,8 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
                 ✓ Mark Done
                </button>
                ${canMsg
-        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-secondary'}" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
-                     ${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Dive In'}
+        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-secondary'} btn-with-icon" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+                     ${CHIP_ICONS.plane}${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Start'}
                     </button>`
         : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                      Copy Prompt
