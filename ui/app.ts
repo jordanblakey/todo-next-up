@@ -424,7 +424,7 @@ function typeIcon(type: string): string {
   return `<svg class="type-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
-function renderTaskCard(task: TaskItem) {
+function renderTaskCard(task: TaskItem, isPrimary = false) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
   const canMsg = Boolean(app.getHostCapabilities()?.message);
@@ -477,7 +477,7 @@ function renderTaskCard(task: TaskItem) {
                 ✓ Mark Done
                </button>
                ${canMsg
-        ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-secondary'}" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
                      ${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Dive In'}
                     </button>`
         : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
@@ -573,7 +573,7 @@ function render() {
     <main class="list">
       ${items.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
-      : items.map((t) => renderTaskCard(t)).join('')
+      : items.map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')
     }
       ${showAll && doneTasks.length > 0
       ? `<div class="done-divider"><span>Done (${doneTasks.length})</span></div>
