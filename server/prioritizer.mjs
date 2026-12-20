@@ -9,8 +9,8 @@ const EFFORT_LEVEL = {
 const IMPACT_SCORE = {
   P0: 5,
   P1: 4,
-  P2: 3,
-  P3: 2,
+  P2: 2.5,
+  P3: 1,
 };
 
 export const ENERGY_LEVELS = ['low', 'medium', 'high'];
@@ -94,9 +94,9 @@ export function scoreTask(task, { energy = 'medium', availableTime = '2h+' } = {
   let raw =
     (imp * wImp + fun * wFun + effortFit * wEffort + timeFit * wTime) / totalW;
 
-  // Strongly demote tasks that exceed the available time window
+  // Soft-demote tasks that exceed the available time window instead of hard-locking fitsTime
   if (!fitsTime) {
-    raw -= 1.25;
+    raw -= 0.75;
   }
 
   const score = Math.round(((raw - 1) / 4) * 100);
@@ -132,7 +132,6 @@ export function prioritizeTasks(tasks, { energy = 'medium', availableTime = '2h+
     })
     .sort((a, b) => {
       if (Boolean(a.inProgress) !== Boolean(b.inProgress)) return a.inProgress ? -1 : 1;
-      if (a.fitsTime !== b.fitsTime) return a.fitsTime ? -1 : 1;
       if (b.score !== a.score) return b.score - a.score;
       if (b.breakdown.imp !== a.breakdown.imp) return b.breakdown.imp - a.breakdown.imp;
       return a.breakdown.taskMinutes - b.breakdown.taskMinutes;
