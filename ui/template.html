@@ -10,6 +10,82 @@
       box-sizing: border-box;
     }
 
+    :root {
+      --tier-p0-bg: rgba(16, 185, 129, 0.16);
+      --tier-p0-border: rgba(52, 211, 153, 0.5);
+      --tier-p0-text: #a7f3d0;
+      --tier-p0-strong: #6ee7b7;
+
+      --tier-p1-bg: rgba(0, 174, 255, 0.22);
+      --tier-p1-border: rgba(56, 189, 248, 0.78);
+      --tier-p1-text: #bae6fd;
+      --tier-p1-strong: #38bdf8;
+
+      --tier-p2-bg: rgba(139, 92, 246, 0.14);
+      --tier-p2-border: rgba(167, 139, 250, 0.45);
+      --tier-p2-text: #ddd6fe;
+      --tier-p2-strong: #c4b5fd;
+
+      --tier-p3-bg: rgba(113, 113, 122, 0.14);
+      --tier-p3-border: rgba(161, 161, 170, 0.35);
+      --tier-p3-text: #d4d4d8;
+      --tier-p3-strong: #a1a1aa;
+
+      --filter-active-bg: rgba(59, 130, 246, 0.18);
+      --filter-active-border: #3b82f6;
+      --filter-active-text: #93c5fd;
+
+      --inprog-bg: rgba(0, 174, 255, 0.18);
+      --inprog-border: rgba(56, 189, 248, 0.6);
+      --inprog-text: #7dd3fc;
+
+      --outline-primary-bg: rgba(59, 130, 246, 0.1);
+      --outline-primary-border: rgba(96, 165, 250, 0.5);
+      --outline-primary-text: #93c5fd;
+      --outline-primary-hover-bg: rgba(59, 130, 246, 0.2);
+      --outline-primary-hover-text: #dbeafe;
+
+      --link-accent: #60a5fa;
+    }
+
+    :root[data-theme="light"] {
+      --tier-p0-bg: #dcfce7;
+      --tier-p0-border: #16a34a;
+      --tier-p0-text: #166534;
+      --tier-p0-strong: #15803d;
+
+      --tier-p1-bg: #e0f2fe;
+      --tier-p1-border: #0284c7;
+      --tier-p1-text: #075985;
+      --tier-p1-strong: #0369a1;
+
+      --tier-p2-bg: #f3e8ff;
+      --tier-p2-border: #9333ea;
+      --tier-p2-text: #6b21a8;
+      --tier-p2-strong: #7e22ce;
+
+      --tier-p3-bg: #f4f4f5;
+      --tier-p3-border: #a1a1aa;
+      --tier-p3-text: #3f3f46;
+      --tier-p3-strong: #27272a;
+
+      --filter-active-bg: #dbeafe;
+      --filter-active-border: #2563eb;
+      --filter-active-text: #1d4ed8;
+
+      --inprog-bg: #e0f2fe;
+      --inprog-border: #0284c7;
+      --inprog-text: #0369a1;
+
+      --outline-primary-bg: #eff6ff;
+      --outline-primary-border: #3b82f6;
+      --outline-primary-text: #1d4ed8;
+      --outline-primary-hover-bg: #dbeafe;
+      --outline-primary-hover-text: #1e40af;
+
+      --link-accent: #2563eb;
+    }
+
     body {
       margin: 0;
       padding: 14px;
@@ -134,9 +210,9 @@
     }
 
     .filter-chip-active {
-      background: rgba(59, 130, 246, 0.18);
-      border-color: #3b82f6;
-      color: #93c5fd;
+      background: var(--filter-active-bg);
+      border-color: var(--filter-active-border);
+      color: var(--filter-active-text);
       font-weight: 600;
     }
 
@@ -186,16 +262,16 @@
     }
 
     .btn-outline-primary {
-      background: rgba(59, 130, 246, 0.1);
-      border-color: rgba(96, 165, 250, 0.5);
-      color: #93c5fd;
+      background: var(--outline-primary-bg);
+      border-color: var(--outline-primary-border);
+      color: var(--outline-primary-text);
       font-weight: 600;
     }
 
     .btn-outline-primary:hover:not(:disabled) {
-      background: rgba(59, 130, 246, 0.2);
-      border-color: #60a5fa;
-      color: #dbeafe;
+      background: var(--outline-primary-hover-bg);
+      border-color: var(--filter-active-border);
+      color: var(--outline-primary-hover-text);
     }
 
     .btn-secondary:hover:not(:disabled) {
@@ -371,7 +447,7 @@
     }
 
     .card.card-in-progress {
-      border-color: rgba(56, 189, 248, 0.5);
+      border-color: var(--inprog-border);
     }
 
     .in-progress-badge {
@@ -380,9 +456,9 @@
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(0, 174, 255, 0.18);
-      border: 1px solid rgba(56, 189, 248, 0.6);
-      color: #7dd3fc;
+      background: var(--inprog-bg);
+      border: 1px solid var(--inprog-border);
+      color: var(--inprog-text);
       flex-shrink: 0;
     }
 
@@ -600,43 +676,43 @@
     }
 
     .chip-tier-p0 {
-      background: rgba(16, 185, 129, 0.16);
-      border-color: rgba(52, 211, 153, 0.5);
-      color: #a7f3d0;
+      background: var(--tier-p0-bg);
+      border-color: var(--tier-p0-border);
+      color: var(--tier-p0-text);
     }
 
     .chip-tier-p0 strong {
-      color: #6ee7b7;
+      color: var(--tier-p0-strong);
     }
 
     .chip-tier-p1 {
-      background: rgba(0, 174, 255, 0.22);
-      border-color: rgba(56, 189, 248, 0.78);
-      color: #bae6fd;
+      background: var(--tier-p1-bg);
+      border-color: var(--tier-p1-border);
+      color: var(--tier-p1-text);
     }
 
     .chip-tier-p1 strong {
-      color: #38bdf8;
+      color: var(--tier-p1-strong);
     }
 
     .chip-tier-p2 {
-      background: rgba(139, 92, 246, 0.14);
-      border-color: rgba(167, 139, 250, 0.45);
-      color: #ddd6fe;
+      background: var(--tier-p2-bg);
+      border-color: var(--tier-p2-border);
+      color: var(--tier-p2-text);
     }
 
     .chip-tier-p2 strong {
-      color: #c4b5fd;
+      color: var(--tier-p2-strong);
     }
 
     .chip-tier-p3 {
-      background: rgba(113, 113, 122, 0.14);
-      border-color: rgba(161, 161, 170, 0.35);
-      color: #d4d4d8;
+      background: var(--tier-p3-bg);
+      border-color: var(--tier-p3-border);
+      color: var(--tier-p3-text);
     }
 
     .chip-tier-p3 strong {
-      color: #a1a1aa;
+      color: var(--tier-p3-strong);
     }
 
     .card-footer {

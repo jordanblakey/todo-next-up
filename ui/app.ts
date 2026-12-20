@@ -706,7 +706,10 @@ app.ontoolresult = (result) => {
 };
 
 app.onhostcontextchanged = (ctx) => {
-  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.theme) {
+    applyDocumentTheme(ctx.theme);
+    document.documentElement.dataset.theme = ctx.theme;
+  }
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 };
 
@@ -753,7 +756,10 @@ async function init() {
   if (!existingApp) {
     await app.connect();
     const ctx = app.getHostContext();
-    if (ctx?.theme) applyDocumentTheme(ctx.theme);
+    if (ctx?.theme) {
+      applyDocumentTheme(ctx.theme);
+      document.documentElement.dataset.theme = ctx.theme;
+    }
     if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
     render();
     startPolling();
