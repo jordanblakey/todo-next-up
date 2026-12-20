@@ -562,7 +562,7 @@ function render() {
 
       <div class="filter-bar">
         <div class="filter-group">
-          <span class="filter-label" title="Filter & rank recommendations by your current energy level">Energy</span>
+          <span class="filter-label" title="Energy: filter & rank recommendations by your current energy level">${CHIP_ICONS.energy}</span>
           <div class="filter-chips">
             ${ENERGY_CHIPS.map(
       (c) => `<button class="filter-chip ${board!.energy === c.value ? 'filter-chip-active' : ''}" data-energy="${c.value}" title="${esc(c.tip)}">${c.label}</button>`,
@@ -571,7 +571,7 @@ function render() {
         </div>
         <div class="filter-divider"></div>
         <div class="filter-group">
-          <span class="filter-label" title="Filter & rank recommendations by how much time you have available">Time</span>
+          <span class="filter-label" title="Time: filter & rank recommendations by how much time you have available">${CHIP_ICONS.time}</span>
           <div class="filter-chips">
             ${TIME_CHIPS.map(
       (c) => `<button class="filter-chip ${board!.availableTime === c.value ? 'filter-chip-active' : ''}" data-time="${c.value}" title="${esc(c.tip)}">${c.label}</button>`,
