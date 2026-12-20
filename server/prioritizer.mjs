@@ -131,14 +131,19 @@ export function prioritizeTasks(tasks, { energy = 'medium', availableTime = '2h+
       };
     })
     .sort((a, b) => {
+      if (Boolean(a.inProgress) !== Boolean(b.inProgress)) return a.inProgress ? -1 : 1;
       if (a.fitsTime !== b.fitsTime) return a.fitsTime ? -1 : 1;
       if (b.score !== a.score) return b.score - a.score;
       if (b.breakdown.imp !== a.breakdown.imp) return b.breakdown.imp - a.breakdown.imp;
       return a.breakdown.taskMinutes - b.breakdown.taskMinutes;
     });
 
+  // Always keep every in-progress ([-]) task visible, plus top recommendations up to at least 5.
+  const inProgressCount = ranked.filter((t) => t.inProgress).length;
+  const visibleCount = Math.max(5, inProgressCount);
+
   return {
-    top5: ranked.slice(0, 5),
+    top5: ranked.slice(0, visibleCount),
     allOpen: ranked,
     doneTasks: done,
     doneCount: done.length,
