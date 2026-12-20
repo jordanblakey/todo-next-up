@@ -361,6 +361,9 @@ server.registerTool(
       fun: z.number().min(1).max(5).optional(),
       impact: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
       done: z.boolean().optional(),
+      inProgress: z.boolean().optional(),
+      energy: z.enum(['low', 'medium', 'high']).optional(),
+      availableTime: z.enum(['30m', '2h', '2h+']).optional(),
       preset: z.enum(['balanced', 'quick_wins', 'high_impact', 'max_fun']).optional(),
     },
     _meta: {

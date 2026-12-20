@@ -21,9 +21,11 @@ When triaging or rewriting `TODO.md` (whether via `sweep_todo` or directly):
 
 1. **Always place the `todo:` annotation immediately after `**Title**`** (never at the end of a long inline description):
    ```markdown
-   - [ ] **Task Title** — `todo: [joy:4 | impact:P0 | energy:S | time:2h]`
-   - [x] **Done Task** — `todo: [joy:3 | impact:P1 | energy:S | time:2h]` — optional inline summary...
+   - [ ] **Task Title** — `todo: [type:feature | joy:4 | impact:P0 | energy:S | time:2h]`
+   - [-] **In-Progress Task** — `todo: [type:bug | joy:3 | impact:P1 | energy:S | time:1h]`
+   - [x] **Done Task** — `todo: [type:bug | joy:3 | impact:P1 | energy:S | time:2h]` — optional inline summary...
    ```
+   - Checkbox states: `[ ]` = open, `[-]` = in progress, `[x]` = done.
 2. **Shoehorn any messy list into this format:**
    - Convert plain `- item`, `* item`, `1. item`, or `[ ] item` lines into `- [ ] **Title** — \`todo: [...]\`` (bolding the title and preserving any trailing description after the `todo:` tag).
    - Standardize `[x]` done items too.
