@@ -54,21 +54,20 @@ export function scoreTask(task, { energy = 'medium', availableTime = '2h+' } = {
   let wImp = 0.40;
   let wFun = 0.25;
   let wEffort = 0.20;
-  let effortFit = effortEase;
+  let effortFit = { 1: 4.0, 2: 4.5, 3: 4.0, 4: 2.5, 5: 1.5 }[effortNum] ?? 3.5;
 
   if (energy === 'low') {
-    // Low energy: prioritize easy wins and high fun, avoid heavy-lift tasks
-    wImp = 0.25;
-    wFun = 0.35;
-    wEffort = 0.40;
-    effortFit = effortEase; // XS=5, S=4, M=3, L=2, XL=1
+    // Low energy: heavily favor XS/S quick wins; demote L/XL heavy lifts
+    wImp = 0.20;
+    wFun = 0.25;
+    wEffort = 0.55;
+    effortFit = { 1: 5.5, 2: 4.2, 3: 2.5, 4: 1.2, 5: 0.5 }[effortNum] ?? 2.5;
   } else if (energy === 'high') {
-    // High energy: lean into high-impact and meatier M/L tasks
-    wImp = 0.55;
-    wFun = 0.20;
-    wEffort = 0.25;
-    // Slight preference for substantive tasks (M/L) when energized, still fine with S/XS
-    effortFit = effortNum >= 3 ? 4.5 : 3.5;
+    // High energy: prioritize L/XL deep tasks you wouldn't otherwise have energy to tackle
+    wImp = 0.35;
+    wFun = 0.15;
+    wEffort = 0.50;
+    effortFit = { 1: 1.2, 2: 2.0, 3: 3.5, 4: 5.0, 5: 5.5 }[effortNum] ?? 3.5;
   }
 
   // Time-available fit (1..5)

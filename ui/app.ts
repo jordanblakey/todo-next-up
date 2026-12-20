@@ -412,6 +412,13 @@ const TYPE_ICON_PATHS: Record<string, string> = {
   research: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
 };
 
+const CHIP_ICONS = {
+  joy: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+  impact: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+  energy: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  time: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+};
+
 function typeIcon(type: string): string {
   const paths = TYPE_ICON_PATHS[type] || TYPE_ICON_PATHS.feature;
   return `<svg class="type-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -454,10 +461,10 @@ function renderTaskCard(task: TaskItem) {
     }
 
       <div class="chips-row">
-        <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">Joy: <strong>${joy}/5</strong></span>
-        <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">Impact: <strong>${esc(impact)}</strong></span>
-        <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">Energy: <strong>${esc(task.meta.effort)}</strong></span>
-        <span class="chip chip-time" title="Estimated implementation time for this task.">Time: <strong>${esc(task.meta.time)}</strong></span>
+        <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">${CHIP_ICONS.joy}<strong>${joy}/5</strong></span>
+        <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">${CHIP_ICONS.impact}<strong>${esc(impact)}</strong></span>
+        <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">${CHIP_ICONS.energy}<strong>${esc(task.meta.effort)}</strong></span>
+        <span class="chip chip-time" title="Estimated implementation time for this task.">${CHIP_ICONS.time}<strong>${esc(task.meta.time)}</strong></span>
       </div>
 
       <div class="card-footer">

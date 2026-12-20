@@ -522,7 +522,7 @@
     .chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       font-size: 11px;
       padding: 2px 8px;
       border-radius: 999px;
@@ -530,6 +530,11 @@
       border: 1px solid var(--color-border-primary, #2c2c38);
       color: var(--color-text-secondary, #a1a1aa);
       white-space: nowrap;
+    }
+
+    .chip-icon {
+      flex-shrink: 0;
+      opacity: 0.9;
     }
 
     .chip strong {
