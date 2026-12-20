@@ -181,6 +181,19 @@
       background: #1d4ed8;
     }
 
+    .btn-outline-primary {
+      background: rgba(59, 130, 246, 0.1);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    .btn-outline-primary:hover:not(:disabled) {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: #60a5fa;
+      color: #dbeafe;
+    }
+
     .btn-secondary:hover:not(:disabled) {
       background: var(--color-background-tertiary, #282833);
     }
@@ -836,10 +849,10 @@ container holding the app. Specify either width or maxWidth, and either height o
         <div class="footer-actions">
           ${t.done?`<button class="btn-secondary" data-action="reopen-task" data-id="${B(t.id)}" title="Reopen this task ([ ]) in TODO.md" ${n?"disabled":""}>
                 \u21BA Reopen
-               </button>`:`<button class="btn-secondary" data-action="toggle-done" data-id="${B(t.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${n?"disabled":""}>
+               </button>`:`<button class="btn-ghost" data-action="toggle-done" data-id="${B(t.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${n?"disabled":""}>
                 \u2713 Mark Done
                </button>
-               ${e?`<button class="${r?"btn-primary":"btn-secondary"} btn-with-icon" data-action="dive-in" data-id="${B(t.id)}" title="Inject this task's context and details into the current conversation" ${n?"disabled":""}>
+               ${e?`<button class="${r?"btn-primary":"btn-outline-primary"} btn-with-icon" data-action="dive-in" data-id="${B(t.id)}" title="Inject this task's context and details into the current conversation" ${n?"disabled":""}>
                      ${Pr.plane}${n?"Sending...":t.inProgress?"Continue":"Start"}
                     </button>`:`<button class="btn-secondary" data-action="copy-prompt" data-id="${B(t.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                      Copy Prompt

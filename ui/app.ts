@@ -474,11 +474,11 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
       ? `<button class="btn-secondary" data-action="reopen-task" data-id="${esc(task.id)}" title="Reopen this task ([ ]) in TODO.md" ${isBusy ? 'disabled' : ''}>
                 ↺ Reopen
                </button>`
-      : `<button class="btn-secondary" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
+      : `<button class="btn-ghost" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
                 ✓ Mark Done
                </button>
                ${canMsg
-        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-secondary'} btn-with-icon" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-outline-primary'} btn-with-icon" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
                      ${CHIP_ICONS.plane}${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Start'}
                     </button>`
         : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
