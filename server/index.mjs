@@ -377,6 +377,7 @@ server.registerTool(
     inputSchema: {
       todoPath: z.string().optional(),
       taskId: z.string(),
+      title: z.string().min(1).optional(),
       type: z.enum(['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research']).optional(),
       effort: z.enum(['XS', 'S', 'M', 'L', 'XL']).optional(),
       time: z.string().optional(),
@@ -401,6 +402,17 @@ server.registerTool(
         throw new Error(`Task ${args.taskId} not found in ${resolvedPath}`);
       }
 
+      if (args.title !== undefined) {
+        const cleanTitle = String(args.title).trim().replace(/\*\*/g, '');
+        if (!cleanTitle) {
+          throw new Error('Task title cannot be empty');
+        }
+        const boldRe = /^\*\*[^*]+\*\*/;
+        task.cleanBody = boldRe.test(task.cleanBody)
+          ? task.cleanBody.replace(boldRe, `**${cleanTitle}**`)
+          : `**${cleanTitle}**`;
+        task.title = cleanTitle;
+      }
       if (args.type !== undefined) task.meta.type = normalizeType(args.type, task.meta.type);
       if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
       if (args.time !== undefined) {

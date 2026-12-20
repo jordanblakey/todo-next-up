@@ -66,6 +66,8 @@ let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
 let enteringTaskId: string | null = null;
 let editingCell: { taskId: string; field: 'type' | 'fun' | 'impact' | 'effort' | 'time' } | null = null;
+let editingTitleTaskId: string | null = null;
+let editingTitleValue = '';
 let debugOpen = false;
 let addModalOpen = false;
 let addSubmitting = false;
@@ -493,7 +495,10 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
     <article class="card ${task.done ? 'card-done' : ''} ${task.inProgress ? 'card-in-progress' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-title-row">
         <button class="type-label type-btn" data-action="edit-dim" data-id="${esc(task.id)}" data-field="type" title="Type: ${esc(type)} (click to change)" ${isBusy ? 'disabled' : ''}>${typeIcon(type)}</button>
-        <h3 class="card-title">${esc(task.title)}</h3>
+        ${editingTitleTaskId === task.id
+      ? `<input id="edit-title-input" class="card-title-input" data-id="${esc(task.id)}" type="text" value="${esc(editingTitleValue)}" />`
+      : `<h3 class="card-title" data-action="edit-title" data-id="${esc(task.id)}" title="Double-click to edit title">${esc(task.title)}</h3>`
+    }
       </div>
 
       ${task.details.length > 0
@@ -778,6 +783,38 @@ function render() {
     });
   }
 
+  const editTitleInput = document.getElementById('edit-title-input') as HTMLInputElement | null;
+  if (editTitleInput) {
+    const taskId = editTitleInput.dataset.id || '';
+    let settled = false;
+    const commitTitle = async () => {
+      if (settled) return;
+      settled = true;
+      const nextTitle = editTitleInput.value.trim();
+      const origTask = board?.allOpen.find((t) => t.id === taskId) || board?.doneTasks?.find((t) => t.id === taskId);
+      editingTitleTaskId = null;
+      if (!nextTitle || (origTask && nextTitle === origTask.title)) {
+        render();
+        return;
+      }
+      await handleUpdateMeta(taskId, { title: nextTitle });
+    };
+    editTitleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void commitTitle();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        settled = true;
+        editingTitleTaskId = null;
+        render();
+      }
+    });
+    editTitleInput.addEventListener('blur', () => {
+      void commitTitle();
+    });
+  }
+
   // Wire task actions
   root.querySelectorAll('[data-action]').forEach((el) => {
     const action = (el as HTMLElement).dataset.action;
@@ -788,6 +825,24 @@ function render() {
         const val = (el as HTMLSelectElement).value;
         if (action === 'set-effort') handleUpdateMeta(id, { effort: val });
         if (action === 'set-time') handleUpdateMeta(id, { time: val });
+      });
+      return;
+    }
+
+    if (action === 'edit-title') {
+      el.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (busyTaskId !== null) return;
+        const task = board?.allOpen.find((t) => t.id === id) || board?.doneTasks?.find((t) => t.id === id);
+        if (!task) return;
+        editingTitleTaskId = id;
+        editingTitleValue = task.title;
+        render();
+        const inp = document.getElementById('edit-title-input') as HTMLInputElement | null;
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
       });
       return;
     }
@@ -890,7 +945,7 @@ async function runPollOnce() {
     lastPollInfo = 'skipped (hidden)';
     return;
   }
-  if (busyTaskId !== null || debugOpen || addModalOpen || pollingInFlight) {
+  if (busyTaskId !== null || debugOpen || addModalOpen || editingTitleTaskId !== null || pollingInFlight) {
     return;
   }
   pollingInFlight = true;
