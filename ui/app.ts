@@ -421,7 +421,7 @@ const CHIP_ICONS = {
 
 function typeIcon(type: string): string {
   const paths = TYPE_ICON_PATHS[type] || TYPE_ICON_PATHS.feature;
-  return `<svg class="type-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  return `<svg class="type-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
 function renderTaskCard(task: TaskItem) {
@@ -437,7 +437,7 @@ function renderTaskCard(task: TaskItem) {
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.inProgress ? 'card-in-progress' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-title-row">
-        <span class="type-label" title="Type: ${esc(type)} - what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${typeIcon(type)}${esc(type)}</span>
+        <span class="type-label" title="Type: ${esc(type)} — what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${typeIcon(type)}</span>
         <h3 class="card-title">${esc(task.title)}</h3>
         ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md">In Progress</span>` : ''}
       </div>
