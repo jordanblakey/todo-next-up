@@ -498,9 +498,9 @@ const HEADER_LOGO = `<svg class="header-logo" viewBox="0 0 128 128" width="24" h
   <path d="M31.5 41.5L35.5 45.5L43 37" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="58" y="36" width="44" height="10" rx="5" fill="#E2E8F0"/>
   <rect x="26" y="64" width="22" height="22" rx="6" fill="#1E293B" stroke="#38BDF8" stroke-width="4"/>
-  <rect x="58" y="70" width="28" height="10" rx="5" fill="#94A3B8"/>
-  <circle cx="94" cy="88" r="20" fill="#2563EB" stroke="#0F172A" stroke-width="4"/>
-  <path d="M94 96V80M87 86L94 79L101 86" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="58" y="70" width="26" height="10" rx="5" fill="#94A3B8"/>
+  <circle cx="94" cy="88" r="24" fill="#2563EB" stroke="#0F172A" stroke-width="5"/>
+  <path d="M88 77L105 88L88 99V77Z" fill="#FFFFFF"/>
 </svg>`;
 
 function render() {
