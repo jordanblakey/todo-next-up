@@ -493,14 +493,14 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
 }
 
 const HEADER_LOGO = `<svg class="header-logo" viewBox="0 0 128 128" width="24" height="24" fill="none" aria-hidden="true">
-  <rect x="10" y="10" width="108" height="108" rx="26" fill="#1E293B" stroke="#334155" stroke-width="5"/>
-  <rect x="26" y="30" width="22" height="22" rx="6" fill="#10B981"/>
-  <path d="M31.5 41.5L35.5 45.5L43 37" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="58" y="36" width="44" height="10" rx="5" fill="#E2E8F0"/>
-  <rect x="26" y="64" width="22" height="22" rx="6" fill="#1E293B" stroke="#38BDF8" stroke-width="4"/>
-  <rect x="58" y="70" width="26" height="10" rx="5" fill="#94A3B8"/>
-  <circle cx="94" cy="88" r="24" fill="#2563EB" stroke="#0F172A" stroke-width="5"/>
-  <path d="M88 77L105 88L88 99V77Z" fill="#FFFFFF"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#1E293B" stroke="#334155" stroke-width="5"/>
+  <rect x="24" y="28" width="22" height="22" rx="6" fill="#10B981"/>
+  <path d="M29.5 39.5L33.5 43.5L41 35" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="56" y="34" width="46" height="10" rx="5" fill="#E2E8F0"/>
+  <rect x="24" y="62" width="22" height="22" rx="6" fill="#1E293B" stroke="#38BDF8" stroke-width="4"/>
+  <rect x="56" y="68" width="20" height="10" rx="5" fill="#94A3B8"/>
+  <circle cx="90" cy="88" r="30" fill="#2563EB" stroke="#0F172A" stroke-width="5"/>
+  <path d="M81 73L105 88L81 103V73Z" fill="#FFFFFF"/>
 </svg>`;
 
 function render() {
