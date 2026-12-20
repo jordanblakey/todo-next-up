@@ -421,7 +421,7 @@ const CHIP_ICONS = {
 
 function typeIcon(type: string): string {
   const paths = TYPE_ICON_PATHS[type] || TYPE_ICON_PATHS.feature;
-  return `<svg class="type-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  return `<svg class="type-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
 function renderTaskCard(task: TaskItem) {
