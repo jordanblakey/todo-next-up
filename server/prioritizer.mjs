@@ -137,9 +137,9 @@ export function prioritizeTasks(tasks, { energy = 'medium', availableTime = '2h+
       return a.breakdown.taskMinutes - b.breakdown.taskMinutes;
     });
 
-  // Always keep every in-progress ([-]) task visible, plus top recommendations up to at least 3.
+  // Always keep every in-progress ([-]) task visible, plus top recommendations up to at least 4.
   const inProgressCount = ranked.filter((t) => t.inProgress).length;
-  const visibleCount = Math.max(3, inProgressCount);
+  const visibleCount = Math.max(4, inProgressCount);
 
   return {
     top5: ranked.slice(0, visibleCount),
