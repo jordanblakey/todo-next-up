@@ -57,11 +57,11 @@ export function scoreTask(task, { energy = 'medium', availableTime = '2h+' } = {
   let effortFit = { 1: 4.0, 2: 4.5, 3: 4.0, 4: 2.5, 5: 1.5 }[effortNum] ?? 3.5;
 
   if (energy === 'low') {
-    // Low energy: heavily favor XS/S quick wins; demote L/XL heavy lifts
-    wImp = 0.20;
-    wFun = 0.25;
-    wEffort = 0.55;
-    effortFit = { 1: 5.5, 2: 4.2, 3: 2.5, 4: 1.2, 5: 0.5 }[effortNum] ?? 2.5;
+    // Low energy: favor XS/S quick wins and Joy, while still respecting P0-P3 Impact
+    wImp = 0.30;
+    wFun = 0.35;
+    wEffort = 0.35;
+    effortFit = { 1: 4.5, 2: 4.0, 3: 2.8, 4: 1.5, 5: 0.8 }[effortNum] ?? 2.8;
   } else if (energy === 'high') {
     // High energy: prioritize L/XL deep tasks you wouldn't otherwise have energy to tackle
     wImp = 0.35;
@@ -88,15 +88,15 @@ export function scoreTask(task, { energy = 'medium', availableTime = '2h+' } = {
     timeFit = taskMinutes >= 120 ? 4.5 : 3.8;
   }
 
-  const wTime = availableTime === '30m' || availableTime === '2h' ? 0.30 : 0.12;
+  const wTime = availableTime === '30m' || availableTime === '2h' ? 0.18 : 0.10;
   const totalW = wImp + wFun + wEffort + wTime;
 
   let raw =
     (imp * wImp + fun * wFun + effortFit * wEffort + timeFit * wTime) / totalW;
 
-  // Soft-demote tasks that exceed the available time window instead of hard-locking fitsTime
+  // Mild penalty for exceeding the available time window so P3/low-Joy 30m chores don't lock #1
   if (!fitsTime) {
-    raw -= 0.75;
+    raw -= 0.35;
   }
 
   const score = Math.round(((raw - 1) / 4) * 100);
