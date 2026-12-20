@@ -834,7 +834,7 @@ container holding the app. Specify either width or maxWidth, and either height o
                 \u2713 Mark Done
                </button>
                ${i?`<button class="btn-primary" data-action="dive-in" data-id="${B(t.id)}" title="Inject this task's context and details into the current conversation" ${r?"disabled":""}>
-                     ${r?"Sending...":"Dive In"}
+                     ${r?"Sending...":t.inProgress?"Continue":"Dive In"}
                     </button>`:`<button class="btn-secondary" data-action="copy-prompt" data-id="${B(t.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                      Copy Prompt
                     </button>`}`}

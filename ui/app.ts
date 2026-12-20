@@ -478,7 +478,7 @@ function renderTaskCard(task: TaskItem) {
                </button>
                ${canMsg
         ? `<button class="btn-primary" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
-                     ${isBusy ? 'Sending...' : 'Dive In'}
+                     ${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Dive In'}
                     </button>`
         : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
                      Copy Prompt
