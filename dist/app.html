@@ -866,7 +866,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         ${j.discoveredPaths&&j.discoveredPaths.length>1?`<select id="path-select" title="Switch between discovered TODO.md files in ~/Projects (auto-polls every 1s for edits)">
               ${j.discoveredPaths.map(a=>`<option value="${B(a)}" ${a===j.todoPath?"selected":""}>${B(a)}</option>`).join("")}
              </select>`:`<code>${B(j.todoPath)}</code>`}
-        <button id="triage-btn" class="${j.autoTriage!==!1?"btn-primary":"btn-secondary"}" title="Auto-Triage (${j.autoTriage!==!1?"ON":"OFF"}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
+        <button id="triage-btn" class="btn-secondary" title="Auto-Triage (${j.autoTriage!==!1?"ON":"OFF"}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
           ${j.autoTriage!==!1?"Auto-Triage: ON":"Auto-Triage: OFF"}
         </button>
       </div>

@@ -542,7 +542,7 @@ function render() {
              </select>`
       : `<code>${esc(board.todoPath)}</code>`
     }
-        <button id="triage-btn" class="${board.autoTriage !== false ? 'btn-primary' : 'btn-secondary'}" title="Auto-Triage (${board.autoTriage !== false ? 'ON' : 'OFF'}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
+        <button id="triage-btn" class="btn-secondary" title="Auto-Triage (${board.autoTriage !== false ? 'ON' : 'OFF'}): When ON, automatically parses messy notes/prose into tasks, estimates missing Joy/Impact/Energy/Time, places todo: [...] tags right after each title, and organizes TODO.md into Triage, P0-P3, and Done sections separated by ---.">
           ${board.autoTriage !== false ? 'Auto-Triage: ON' : 'Auto-Triage: OFF'}
         </button>
       </div>
