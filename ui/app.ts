@@ -65,6 +65,7 @@ let showAll = false;
 let expandedDetails = new Set<string>();
 let busyTaskId: string | null = null;
 let enteringTaskId: string | null = null;
+let editingCell: { taskId: string; field: 'type' | 'fun' | 'impact' | 'effort' | 'time' } | null = null;
 let debugOpen = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
 let toastTimer: number | null = null;
@@ -425,6 +426,57 @@ function typeIcon(type: string): string {
   return `<svg class="type-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
+function renderDimPicker(task: TaskItem) {
+  if (!editingCell || editingCell.taskId !== task.id) return '';
+  const { field } = editingCell;
+  let options: { val: string; label: string; cls?: string }[] = [];
+
+  if (field === 'type') {
+    const types = ['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research'];
+    options = types.map((t) => ({
+      val: t,
+      label: `${typeIcon(t)}<span>${t}</span>`,
+      cls: task.meta.type === t ? 'dim-opt-active' : '',
+    }));
+  } else if (field === 'fun') {
+    options = [1, 2, 3, 4, 5].map((n) => {
+      const tier = n >= 5 ? 'p0' : n === 4 ? 'p1' : n === 3 ? 'p2' : 'p3';
+      return {
+        val: String(n),
+        label: `${n}/5`,
+        cls: `chip-tier-${tier} ${Number(task.meta.fun) === n ? 'dim-opt-active' : ''}`,
+      };
+    });
+  } else if (field === 'impact') {
+    options = ['P0', 'P1', 'P2', 'P3'].map((p) => ({
+      val: p,
+      label: p,
+      cls: `chip-tier-${p.toLowerCase()} ${task.meta.impact === p ? 'dim-opt-active' : ''}`,
+    }));
+  } else if (field === 'effort') {
+    options = ['XS', 'S', 'M', 'L', 'XL'].map((e) => ({
+      val: e,
+      label: e,
+      cls: task.meta.effort === e ? 'dim-opt-active' : '',
+    }));
+  } else if (field === 'time') {
+    options = ['15m', '30m', '1h', '2h', '4h', '1d', '3d'].map((t) => ({
+      val: t,
+      label: t,
+      cls: task.meta.time === t ? 'dim-opt-active' : '',
+    }));
+  }
+
+  return `<div class="dim-picker">
+    ${options
+      .map(
+        (o) =>
+          `<button class="dim-opt ${o.cls || ''}" data-action="pick-dim" data-id="${esc(task.id)}" data-field="${field}" data-val="${esc(o.val)}">${o.label}</button>`,
+      )
+      .join('')}
+  </div>`;
+}
+
 function renderTaskCard(task: TaskItem, isPrimary = false) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
@@ -438,7 +490,7 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.inProgress ? 'card-in-progress' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
       <div class="card-title-row">
-        <span class="type-label" title="Type: ${esc(type)} — what kind of work this is (bug, feature, polish, refactor, chore, docs, planning, research). Independent of the P0-P3 impact tier.">${typeIcon(type)}</span>
+        <button class="type-label type-btn" data-action="edit-dim" data-id="${esc(task.id)}" data-field="type" title="Type: ${esc(type)} (click to change)" ${isBusy ? 'disabled' : ''}>${typeIcon(type)}</button>
         <h3 class="card-title">${esc(task.title)}</h3>
         ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md">In Progress</span>` : ''}
       </div>
@@ -462,11 +514,12 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
     }
 
       <div class="chips-row">
-        <span class="chip chip-tier-${joyTier}" title="Joy (1-5): how fun or energizing this task is. Green (5) -> Blue (4) -> Purple (3) -> Grey (1-2).">${CHIP_ICONS.joy}<strong>${joy}/5</strong></span>
-        <span class="chip chip-tier-${esc(impact.toLowerCase())}" title="Impact (P0-P3): opportunity tier. P0 (Green, highest) -> P1 (Blue) -> P2 (Purple) -> P3 (Grey).">${CHIP_ICONS.impact}<strong>${esc(impact)}</strong></span>
-        <span class="chip chip-energy" title="Energy required (XS, S, M, L, XL): estimated effort size.">${CHIP_ICONS.energy}<strong>${esc(task.meta.effort)}</strong></span>
-        <span class="chip chip-time" title="Estimated implementation time for this task.">${CHIP_ICONS.time}<strong>${esc(task.meta.time)}</strong></span>
+        <button class="chip chip-btn chip-tier-${joyTier}" data-action="edit-dim" data-id="${esc(task.id)}" data-field="fun" title="Joy: ${joy}/5 (click to adjust)" ${isBusy ? 'disabled' : ''}>${CHIP_ICONS.joy}<strong>${joy}/5</strong></button>
+        <button class="chip chip-btn chip-tier-${esc(impact.toLowerCase())}" data-action="edit-dim" data-id="${esc(task.id)}" data-field="impact" title="Impact: ${esc(impact)} (click to adjust)" ${isBusy ? 'disabled' : ''}>${CHIP_ICONS.impact}<strong>${esc(impact)}</strong></button>
+        <button class="chip chip-btn chip-energy" data-action="edit-dim" data-id="${esc(task.id)}" data-field="effort" title="Energy: ${esc(task.meta.effort)} (click to adjust)" ${isBusy ? 'disabled' : ''}>${CHIP_ICONS.energy}<strong>${esc(task.meta.effort)}</strong></button>
+        <button class="chip chip-btn chip-time" data-action="edit-dim" data-id="${esc(task.id)}" data-field="time" title="Time: ${esc(task.meta.time)} (click to adjust)" ${isBusy ? 'disabled' : ''}>${CHIP_ICONS.time}<strong>${esc(task.meta.time)}</strong></button>
       </div>
+      ${renderDimPicker(task)}
 
       <div class="card-footer">
         <div class="footer-actions">
@@ -650,6 +703,20 @@ function render() {
         if (expandedDetails.has(id)) expandedDetails.delete(id);
         else expandedDetails.add(id);
         render();
+      } else if (action === 'edit-dim') {
+        const field = (el as HTMLElement).dataset.field as 'type' | 'fun' | 'impact' | 'effort' | 'time';
+        if (editingCell && editingCell.taskId === id && editingCell.field === field) {
+          editingCell = null;
+        } else {
+          editingCell = { taskId: id, field };
+        }
+        render();
+      } else if (action === 'pick-dim') {
+        const field = (el as HTMLElement).dataset.field as string;
+        const rawVal = (el as HTMLElement).dataset.val || '';
+        const val = field === 'fun' ? Number(rawVal) : rawVal;
+        editingCell = null;
+        handleUpdateMeta(id, { [field]: val });
       } else if (action === 'set-fun') {
         const val = Number((el as HTMLElement).dataset.val);
         handleUpdateMeta(id, { fun: val });

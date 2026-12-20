@@ -13,6 +13,7 @@ import {
   normalizeEffort,
   normalizeTime,
   normalizeImpact,
+  normalizeType,
   clampRating,
   formatTaskLine,
 } from './todo-parser.mjs';
@@ -356,6 +357,7 @@ server.registerTool(
     inputSchema: {
       todoPath: z.string().optional(),
       taskId: z.string(),
+      type: z.enum(['bug', 'feature', 'polish', 'refactor', 'chore', 'docs', 'planning', 'research']).optional(),
       effort: z.enum(['XS', 'S', 'M', 'L', 'XL']).optional(),
       time: z.string().optional(),
       fun: z.number().min(1).max(5).optional(),
@@ -378,6 +380,7 @@ server.registerTool(
       throw new Error(`Task ${args.taskId} not found in ${resolvedPath}`);
     }
 
+    if (args.type !== undefined) task.meta.type = normalizeType(args.type, task.meta.type);
     if (args.effort !== undefined) task.meta.effort = normalizeEffort(args.effort);
     if (args.time !== undefined) {
       task.meta.time = normalizeTime(args.time, task.meta.effort);
