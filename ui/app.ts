@@ -35,6 +35,7 @@ interface BoardPayload {
   availableTime: '30m' | '2h' | '2h+';
   autoPoll: boolean;
   autoTriage: boolean;
+  debugUnlocked?: boolean;
   unstandardizedCount: number;
   doneCount: number;
   totalOpen: number;
@@ -68,7 +69,12 @@ let enteringTaskId: string | null = null;
 let editingCell: { taskId: string; field: 'type' | 'fun' | 'impact' | 'effort' | 'time' } | null = null;
 let editingTitleTaskId: string | null = null;
 let editingTitleValue = '';
+let noteTaskId: string | null = null;
+let noteDraft = '';
 let debugOpen = false;
+let debugUnlocked = Boolean((window as any).__TODO_NEXT_DEBUG_UNLOCKED__ ?? board?.debugUnlocked);
+let debugClickCount = 0;
+let debugClickTimer: number | null = null;
 let addModalOpen = false;
 let addSubmitting = false;
 let toastMsg: { text: string; kind: 'info' | 'ok' | 'err' } | null = null;
@@ -116,6 +122,10 @@ function formatDetailHtml(raw: string): string {
     .replace(/`([^`]+)`/g, '<code>$1</code>');
 }
 
+function formatTitleHtml(raw: string): string {
+  return esc(raw).replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
 async function callTool(name: string, args: Record<string, unknown>) {
   const res = await app.callServerTool({ name, arguments: args });
   return res;
@@ -130,6 +140,10 @@ async function refreshBoard(extra: Record<string, unknown> = {}) {
   });
   if (res.structuredContent) {
     board = res.structuredContent as unknown as BoardPayload;
+    if (typeof board.debugUnlocked === 'boolean') {
+      debugUnlocked = board.debugUnlocked;
+      (window as any).__TODO_NEXT_DEBUG_UNLOCKED__ = debugUnlocked;
+    }
     render();
   }
 }
@@ -242,6 +256,10 @@ async function handleCompleteTask(taskId: string, triggerEl: HTMLElement) {
 
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
+      if (noteTaskId === taskId) {
+        noteTaskId = null;
+        noteDraft = '';
+      }
     }
   } catch (err: any) {
     showToast(`Update failed: ${err?.message || err}`, 'err');
@@ -265,6 +283,10 @@ async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) 
     });
     if (res.structuredContent) {
       board = res.structuredContent as unknown as BoardPayload;
+      if (noteTaskId === taskId) {
+        noteTaskId = null;
+        noteDraft = '';
+      }
     }
   } catch (err: any) {
     showToast(`Update failed: ${err?.message || err}`, 'err');
@@ -274,7 +296,7 @@ async function handleUpdateMeta(taskId: string, patch: Record<string, unknown>) 
   }
 }
 
-function buildTaskPrompt(task: TaskItem, todoPath: string): string {
+function buildTaskPrompt(task: TaskItem, todoPath: string, note?: string): string {
   const lines = [
     `Work on the following prioritized TODO item from \`${todoPath}\`:`,
     '',
@@ -287,6 +309,10 @@ function buildTaskPrompt(task: TaskItem, todoPath: string): string {
     for (const d of task.details) {
       lines.push(`- ${d.replace(/^[-*]\s+/, '')}`);
     }
+  }
+  const trimmedNote = (note || '').trim();
+  if (trimmedNote) {
+    lines.push('', `**Note:** ${trimmedNote}`);
   }
   lines.push(
     '',
@@ -374,7 +400,7 @@ function launchConfetti(originEl: HTMLElement) {
   requestAnimationFrame(tick);
 }
 
-async function handleDiveIn(task: TaskItem) {
+async function handleDiveIn(task: TaskItem, note?: string) {
   const caps = app.getHostCapabilities();
   if (!caps?.message) {
     showToast('Chat messaging is not available in this view.', 'err');
@@ -393,11 +419,19 @@ async function handleDiveIn(task: TaskItem) {
     if (updRes.structuredContent) {
       board = updRes.structuredContent as unknown as BoardPayload;
     }
+    const trimmedNote = (note || '').trim();
     await app.sendMessage({
       role: 'user',
-      content: [{ type: 'text', text: buildTaskPrompt(task, board?.todoPath || 'TODO.md') }],
+      content: [{ type: 'text', text: buildTaskPrompt(task, board?.todoPath || 'TODO.md', trimmedNote) }],
     });
-    showToast(`Marked in progress & sent "${task.title}"`, 'ok');
+    if (noteTaskId === task.id) {
+      noteTaskId = null;
+      noteDraft = '';
+    }
+    showToast(
+      trimmedNote ? `Marked in progress & sent "${task.title}" with note` : `Marked in progress & sent "${task.title}"`,
+      'ok',
+    );
   } catch (err: any) {
     showToast(`Send failed: ${err?.message || err}`, 'err');
   } finally {
@@ -423,6 +457,8 @@ const CHIP_ICONS = {
   energy: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   time: '<svg class="chip-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
   plane: '<svg class="chip-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
+  chevronDown: '<svg class="chip-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+  chevronUp: '<svg class="chip-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>',
 };
 
 function typeIcon(type: string): string {
@@ -471,7 +507,19 @@ function renderDimPicker(task: TaskItem) {
     }));
   }
 
+  const pickerIcon =
+    field === 'fun'
+      ? `<span class="dim-picker-label" title="Joy">${CHIP_ICONS.joy}</span>`
+      : field === 'impact'
+        ? `<span class="dim-picker-label" title="Impact">${CHIP_ICONS.impact}</span>`
+        : field === 'effort'
+          ? `<span class="dim-picker-label" title="Energy">${CHIP_ICONS.energy}</span>`
+          : field === 'time'
+            ? `<span class="dim-picker-label" title="Time">${CHIP_ICONS.time}</span>`
+            : '';
+
   return `<div class="dim-picker">
+    ${pickerIcon}
     ${options
       .map(
         (o) =>
@@ -481,7 +529,7 @@ function renderDimPicker(task: TaskItem) {
   </div>`;
 }
 
-function renderTaskCard(task: TaskItem, isPrimary = false) {
+function renderTaskCard(task: TaskItem, isPrimary = false, rank?: number) {
   const isBusy = busyTaskId === task.id;
   const isExpanded = expandedDetails.has(task.id);
   const canMsg = Boolean(app.getHostCapabilities()?.message);
@@ -490,6 +538,7 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
   const type = task.meta.type || 'feature';
   const joy = Number(task.meta.fun) || 3;
   const joyTier = joy >= 5 ? 'p0' : joy === 4 ? 'p1' : joy === 3 ? 'p2' : 'p3';
+  const scoreTip = `Score: ${task.score} — ranked by Impact, Joy, Energy & Time fit`;
 
   return `
     <article class="card ${task.done ? 'card-done' : ''} ${task.inProgress ? 'card-in-progress' : ''} ${task.id === enteringTaskId ? 'card-entering' : ''}" data-task-id="${esc(task.id)}">
@@ -497,7 +546,7 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
         <button class="type-label type-btn" data-action="edit-dim" data-id="${esc(task.id)}" data-field="type" title="Type: ${esc(type)} (click to change)" ${isBusy ? 'disabled' : ''}>${typeIcon(type)}</button>
         ${editingTitleTaskId === task.id
       ? `<input id="edit-title-input" class="card-title-input" data-id="${esc(task.id)}" type="text" value="${esc(editingTitleValue)}" />`
-      : `<h3 class="card-title" data-action="edit-title" data-id="${esc(task.id)}" title="Double-click to edit title">${esc(task.title)}</h3>`
+      : `<h3 class="card-title" data-action="edit-title" data-id="${esc(task.id)}" title="Double-click to edit title">${formatTitleHtml(task.title)}</h3>`
     }
       </div>
 
@@ -505,8 +554,8 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
       ? `<div class="accordion ${isExpanded ? 'accordion-open' : ''}" data-action="toggle-details" data-id="${esc(task.id)}" title="${isExpanded ? 'Click to collapse details' : 'Click to expand details'}">
           <div class="accordion-trigger">
             ${isExpanded
-        ? `<span class="accordion-label">Details (${task.details.length})</span><span class="summary-more">▴</span>`
-        : `<span class="card-summary">${esc(task.summary)}</span><span class="summary-more">${task.details.length > 1 ? `+${task.details.length - 1} more ` : ''}▾</span>`
+        ? `<span class="accordion-label">Details (${task.details.length})</span><span class="summary-more">${CHIP_ICONS.chevronUp}</span>`
+        : `<span class="card-summary">${esc(task.summary)}</span><span class="summary-more">${task.details.length > 1 ? `+${task.details.length - 1} more` : ''}${CHIP_ICONS.chevronDown}</span>`
       }
           </div>
           ${isExpanded
@@ -528,25 +577,39 @@ function renderTaskCard(task: TaskItem, isPrimary = false) {
       ${renderDimPicker(task)}
 
       <div class="card-footer">
-        ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md"><span class="in-progress-dot" aria-hidden="true"></span>In Progress</span>` : ''}
+        ${!task.done && noteTaskId === task.id
+      ? `<div class="send-note-inline">
+          <input id="send-note-input" class="send-note-input" data-id="${esc(task.id)}" type="text" placeholder="add a note (optional)" value="${esc(noteDraft)}" ${isBusy ? 'disabled' : ''} />
+          <button class="btn-primary btn-with-icon" data-action="dive-in" data-id="${esc(task.id)}" title="Send task prompt with optional note" ${isBusy ? 'disabled' : ''}>
+              ${CHIP_ICONS.plane}${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Start'}
+             </button>
+         </div>`
+      : `<div class="footer-meta">
+          ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md"><span class="in-progress-dot" aria-hidden="true"></span>In Progress</span>` : ''}
+          ${!task.done && rank !== undefined
+        ? `<span class="rank-meta ${rank === 1 ? 'rank-best' : ''}" title="${esc(scoreTip)}">${rank === 1 ? 'Best match · ' : ''}${task.score} pts</span>`
+        : ''
+      }
+        </div>
         <div class="footer-actions">
           ${task.done
-      ? `<button class="btn-secondary" data-action="reopen-task" data-id="${esc(task.id)}" title="Reopen this task ([ ]) in TODO.md" ${isBusy ? 'disabled' : ''}>
+        ? `<button class="btn-secondary" data-action="reopen-task" data-id="${esc(task.id)}" title="Reopen this task ([ ]) in TODO.md" ${isBusy ? 'disabled' : ''}>
                 ↺ Reopen
                </button>`
-      : `<button class="btn-ghost" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
+        : `<button class="btn-ghost" data-action="toggle-done" data-id="${esc(task.id)}" title="Mark this task complete ([x]) in TODO.md and move it to Done" ${isBusy ? 'disabled' : ''}>
                 ✓ Mark Done
                </button>
                ${canMsg
-        ? `<button class="${isPrimary ? 'btn-primary' : 'btn-outline-primary'} btn-with-icon" data-action="dive-in" data-id="${esc(task.id)}" title="Inject this task's context and details into the current conversation" ${isBusy ? 'disabled' : ''}>
+          ? `<button class="${isPrimary ? 'btn-primary' : 'btn-outline-primary'} btn-with-icon" data-action="toggle-note" data-id="${esc(task.id)}" title="Add an optional note before sending to chat" ${isBusy ? 'disabled' : ''}>
                      ${CHIP_ICONS.plane}${isBusy ? 'Sending...' : task.inProgress ? 'Continue' : 'Start'}
                     </button>`
-        : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard to paste into a new conversation">
+          : `<button class="btn-secondary" data-action="copy-prompt" data-id="${esc(task.id)}" title="Copy the formatted task prompt to your clipboard">
                      Copy Prompt
                     </button>`
-      }`
+        }`
+      }
+        </div>`
     }
-        </div>
       </div>
     </article>
   `;
@@ -601,34 +664,37 @@ function render() {
   const extraOpen = Math.max(0, board.allOpen.length - board.top5.length);
   const hasMore = extraOpen > 0 || doneTasks.length > 0;
   const moreParts = [
-    extraOpen > 0 ? `${extraOpen} more` : '',
+    extraOpen > 0 ? `${extraOpen} open` : '',
     doneTasks.length > 0 ? `${doneTasks.length} done` : '',
   ].filter(Boolean);
 
   root.innerHTML = `
     <header class="header">
       <div class="header-row">
-        <div class="header-title-wrap">
+        <div id="header-brand" class="header-title-wrap">
           ${HEADER_LOGO}
           <h1 class="title">TODO.md Next</h1>
           <span class="stats">${board.totalOpen} open · ${board.doneCount} done</span>
         </div>
-        <div class="header-controls">
-          <div class="debug-wrap">
-            <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug ▾</button>
-            ${debugOpen
-      ? `<div class="debug-menu">
-                    <button id="debug-rebuild-btn" class="debug-item" title="Re-bundle dist/app.html and hot-swap CSS in place">⚡ Rebuild & Reload UI</button>
-                    <div class="debug-info">
-                      <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
-                      <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
-                      <div>Poll: <strong>${esc(lastPollInfo)}</strong></div>
-                    </div>
-                  </div>`
+        ${debugUnlocked
+      ? `<div class="header-controls">
+            <div class="debug-wrap">
+              <button id="debug-toggle" class="btn-ghost btn-sm" title="Debug & UI Rebuild">Debug ▾</button>
+              ${debugOpen
+        ? `<div class="debug-menu">
+                      <button id="debug-rebuild-btn" class="debug-item" title="Re-bundle dist/app.html and hot-swap CSS in place">⚡ Rebuild & Reload UI</button>
+                      <div class="debug-info">
+                        <div>Server spawn: <strong>${board.canSpawnViaServer ? 'yes' : 'no'}</strong></div>
+                        <div>Message cap: <strong>${app.getHostCapabilities()?.message ? 'yes' : 'no'}</strong></div>
+                        <div>Poll: <strong>${esc(lastPollInfo)}</strong></div>
+                      </div>
+                    </div>`
+        : ''
+      }
+            </div>
+          </div>`
       : ''
     }
-          </div>
-        </div>
       </div>
 
       <div class="subtitle" title="Active TODO.md datastore: ${esc(board.todoPath)}">
@@ -643,6 +709,8 @@ function render() {
         <button id="open-file-btn" class="btn-secondary btn-icon-sq" style="display:inline-flex;align-items:center;justify-content:center;align-self:stretch;padding:0 8px;" title="Open ${esc(board.todoPath)} in your editor for direct editing" aria-label="Open TODO.md for direct editing"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5H13.5V6.5"/><path d="M7 9L13.5 2.5"/><path d="M12.5 9.5V12.5C12.5 13.05 12.05 13.5 11.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V4.5C2.5 3.95 2.95 3.5 3.5 3.5H6.5"/></svg></button>
       </div>
 
+      <button id="add-todo-btn" class="btn-secondary show-more-btn" title="Add a new todo item to TODO.md">+ Add Todo</button>
+
       <div class="filter-bar">
         <div class="filter-group">
           <span class="filter-label" title="Energy: filter & rank recommendations by your current energy level">${CHIP_ICONS.energy}</span>
@@ -652,7 +720,6 @@ function render() {
     ).join('')}
           </div>
         </div>
-        <div class="filter-divider"></div>
         <div class="filter-group">
           <span class="filter-label" title="Time: filter & rank recommendations by how much time you have available">${CHIP_ICONS.time}</span>
           <div class="filter-chips">
@@ -664,17 +731,18 @@ function render() {
       </div>
     </header>
 
-    ${toastMsg ? `<div class="toast toast-${toastMsg.kind}">${esc(toastMsg.text)}</div>` : ''}
-
     <main class="list">
-      <button id="add-todo-btn" class="btn-secondary show-more-btn" title="Add a new todo item to TODO.md">+ Add Todo</button>
       ${items.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
-      : showAll && hasMore
-        ? `${items.slice(0, 4).map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')}
-           <button class="btn-secondary show-more-btn" data-action="toggle-show-all" title="Collapse back to the Top 5 recommendations">Show Less ▴</button>
-           ${items.slice(4).map((t) => renderTaskCard(t, Boolean(t.inProgress))).join('')}`
-        : items.map((t, idx) => renderTaskCard(t, idx === 0 || Boolean(t.inProgress))).join('')
+      : `<div class="done-divider" title="Tasks ranked by Impact, Joy, Energy, and Time fit"><span>Recommended</span></div>
+         ${showAll && hasMore
+        ? `${items.slice(0, 4).map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 1)).join('')}
+           <button class="divider-toggle-btn divider-toggle-expanded" data-action="toggle-show-all" title="Collapse back to recommended tasks">
+             <span class="divider-toggle-pill">Show Less ${CHIP_ICONS.chevronUp}</span>
+           </button>
+           ${items.slice(4).map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 5)).join('')}`
+        : items.map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 1)).join('')
+      }`
     }
       ${showAll && doneTasks.length > 0
       ? `<div class="done-divider"><span>Done (${doneTasks.length})</span></div>
@@ -682,12 +750,13 @@ function render() {
       : ''
     }
       ${hasMore
-      ? `<button id="show-more-btn" class="btn-secondary show-more-btn" data-action="toggle-show-all" title="${showAll ? 'Collapse back to the Top 5 recommendations' : 'Expand to see remaining open tasks and completed items'}">
-            ${showAll ? 'Show Less ▴' : `Show More (${moreParts.join(' · ')}) ▾`}
+      ? `<button id="show-more-btn" class="divider-toggle-btn ${showAll ? 'divider-toggle-expanded' : ''}" data-action="toggle-show-all" title="${showAll ? 'Collapse back to recommended tasks' : 'Expand to see remaining open tasks and completed items'}">
+            <span class="divider-toggle-pill">${showAll ? `Show Less ${CHIP_ICONS.chevronUp}` : `Show All (${moreParts.join(' · ')}) ${CHIP_ICONS.chevronDown}`}</span>
            </button>`
       : ''
     }
     </main>
+    ${toastMsg ? `<div class="toast toast-${toastMsg.kind}" role="status" aria-live="polite">${esc(toastMsg.text)}</div>` : ''}
     ${renderAddModal()}
   `;
 
@@ -722,6 +791,21 @@ function render() {
       showAll = !showAll;
       render();
     });
+  });
+  document.getElementById('header-brand')?.addEventListener('click', () => {
+    debugClickCount += 1;
+    if (debugClickTimer) window.clearTimeout(debugClickTimer);
+    debugClickTimer = window.setTimeout(() => {
+      debugClickCount = 0;
+    }, 2000);
+    if (debugClickCount >= 5) {
+      debugClickCount = 0;
+      debugUnlocked = !debugUnlocked;
+      debugOpen = debugUnlocked;
+      (window as any).__TODO_NEXT_DEBUG_UNLOCKED__ = debugUnlocked;
+      render();
+      void callTool('set_debug_unlocked', { enabled: debugUnlocked }).catch(() => {});
+    }
   });
   document.getElementById('debug-toggle')?.addEventListener('click', () => {
     debugOpen = !debugOpen;
@@ -815,6 +899,45 @@ function render() {
     });
   }
 
+  const sendNoteInput = document.getElementById('send-note-input') as HTMLInputElement | null;
+  if (sendNoteInput) {
+    const taskId = sendNoteInput.dataset.id || '';
+    const sendBtn = sendNoteInput.parentElement?.querySelector('[data-action="dive-in"]') as HTMLElement | null;
+    let submittingFromBtn = false;
+    sendBtn?.addEventListener('pointerdown', () => {
+      submittingFromBtn = true;
+    });
+    sendNoteInput.addEventListener('input', () => {
+      noteDraft = sendNoteInput.value;
+    });
+    sendNoteInput.addEventListener('blur', (e) => {
+      if (submittingFromBtn || (sendBtn && e.relatedTarget === sendBtn)) {
+        submittingFromBtn = false;
+        return;
+      }
+      if (busyTaskId !== null) return;
+      if (noteTaskId === taskId) {
+        noteTaskId = null;
+        noteDraft = '';
+        render();
+      }
+    });
+    sendNoteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const task = board?.allOpen.find((t) => t.id === taskId);
+        if (!task) return;
+        void handleDiveIn(task, sendNoteInput.value);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        noteTaskId = null;
+        noteDraft = '';
+        render();
+      }
+    });
+  }
+
   // Wire task actions
   root.querySelectorAll('[data-action]').forEach((el) => {
     const action = (el as HTMLElement).dataset.action;
@@ -880,7 +1003,19 @@ function render() {
         handleCompleteTask(id, el as HTMLElement);
       } else if (action === 'reopen-task') {
         handleReopenTask(id, el as HTMLElement);
+      } else if (action === 'toggle-note') {
+        if (noteTaskId === id) {
+          noteTaskId = null;
+          noteDraft = '';
+          render();
+        } else {
+          noteTaskId = id;
+          noteDraft = '';
+          render();
+          (document.getElementById('send-note-input') as HTMLInputElement | null)?.focus();
+        }
       } else if (action === 'copy-prompt' && task) {
+        const trimmedNote = noteTaskId === task.id ? noteDraft.trim() : '';
         const lines = [
           `Work on the following prioritized TODO item from \`${board?.todoPath}\`:`,
           '',
@@ -888,21 +1023,30 @@ function render() {
           `**Section:** ${task.section}`,
           `**Priority Metadata:** Type \`${task.meta.type || 'feature'}\` | Joy \`${task.meta.fun}/5\` | Impact \`${task.meta.impact || 'P2'}\` | Energy \`${task.meta.effort}\` | Est. Time \`${task.meta.time}\``,
           ...(task.details.length > 0 ? ['', '**Details:**', ...task.details.map((d) => `- ${d.replace(/^[-*]\s+/, '')}`)] : []),
+          ...(trimmedNote ? ['', `**Note:** ${trimmedNote}`] : []),
         ];
         const text = lines.join('\n');
         try {
           await navigator.clipboard.writeText(text);
-          showToast('Copied task prompt for New Conversation!', 'ok');
+          if (noteTaskId === task.id) {
+            noteTaskId = null;
+            noteDraft = '';
+          }
+          showToast(trimmedNote ? 'Copied task prompt with note!' : 'Copied task prompt for New Conversation!', 'ok');
         } catch {
           try {
             await callTool('copy_to_clipboard', { text });
-            showToast('Copied task prompt for New Conversation!', 'ok');
+            if (noteTaskId === task.id) {
+              noteTaskId = null;
+              noteDraft = '';
+            }
+            showToast(trimmedNote ? 'Copied task prompt with note!' : 'Copied task prompt for New Conversation!', 'ok');
           } catch {
             showToast('Could not access clipboard.', 'err');
           }
         }
       } else if (action === 'dive-in' && task) {
-        handleDiveIn(task);
+        handleDiveIn(task, noteTaskId === task.id ? noteDraft : undefined);
       }
     });
   });
@@ -920,6 +1064,10 @@ app.ontoolresult = (result) => {
       board = sc.board as BoardPayload;
     } else if (Array.isArray(sc.top5)) {
       board = sc as BoardPayload;
+    }
+    if (board && typeof board.debugUnlocked === 'boolean') {
+      debugUnlocked = board.debugUnlocked;
+      (window as any).__TODO_NEXT_DEBUG_UNLOCKED__ = debugUnlocked;
     }
     render();
   }
@@ -945,7 +1093,7 @@ async function runPollOnce() {
     lastPollInfo = 'skipped (hidden)';
     return;
   }
-  if (busyTaskId !== null || debugOpen || addModalOpen || editingTitleTaskId !== null || pollingInFlight) {
+  if (busyTaskId !== null || debugOpen || addModalOpen || editingTitleTaskId !== null || noteTaskId !== null || pollingInFlight) {
     return;
   }
   pollingInFlight = true;

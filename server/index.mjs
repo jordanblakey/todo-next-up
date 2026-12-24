@@ -40,7 +40,7 @@ async function loadState() {
     const raw = await fs.readFile(STATE_PATH, 'utf8');
     return JSON.parse(raw);
   } catch {
-    return { todoPath: null, energy: 'medium', availableTime: '2h+', autoPoll: true, autoTriage: true };
+    return { todoPath: null, energy: 'medium', availableTime: '2h+', autoPoll: true, autoTriage: true, debugUnlocked: false };
   }
 }
 
@@ -230,6 +230,7 @@ async function buildBoardPayload({ todoPath, energy, availableTime, autoSweep })
     availableTime: prioritized.availableTime,
     autoPoll: true,
     autoTriage: true,
+    debugUnlocked: Boolean(state.debugUnlocked),
     unstandardizedCount: parsed.unstandardizedCount,
     doneCount: prioritized.doneCount,
     unestimatedCount: parsed.tasks.filter((t) => !t.done && t.meta.timeApprox).length,
@@ -782,6 +783,28 @@ server.registerTool(
     return {
       content: [{ type: 'text', text: `Auto-triage ${args.enabled ? 'enabled' : 'disabled'}` }],
       structuredContent: board,
+    };
+  },
+);
+
+// 10b. App-only tool: persist debug menu visibility
+server.registerTool(
+  'set_debug_unlocked',
+  {
+    title: 'Set Debug Menu Visibility',
+    description: 'Persists whether the Debug menu button is unlocked in the header.',
+    inputSchema: {
+      enabled: z.boolean(),
+    },
+    _meta: {
+      ui: { visibility: ['app'] },
+    },
+  },
+  async (args) => {
+    await saveState({ debugUnlocked: args.enabled });
+    return {
+      content: [{ type: 'text', text: `Debug menu ${args.enabled ? 'unlocked' : 'hidden'}` }],
+      structuredContent: { debugUnlocked: args.enabled },
     };
   },
 );
