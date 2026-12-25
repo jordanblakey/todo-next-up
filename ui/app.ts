@@ -586,7 +586,7 @@ function renderTaskCard(task: TaskItem, isPrimary = false, rank?: number) {
          </div>`
       : `<div class="footer-meta">
           ${task.inProgress && !task.done ? `<span class="in-progress-badge" title="Currently in progress ([-]) in TODO.md"><span class="in-progress-dot" aria-hidden="true"></span>In Progress</span>` : ''}
-          ${!task.done && rank !== undefined
+          ${!task.done && !task.inProgress && rank !== undefined
         ? `<span class="rank-meta ${rank === 1 ? 'rank-best' : ''}" title="${esc(scoreTip)}">${rank === 1 ? 'Best match · ' : ''}${task.score} pts</span>`
         : ''
       }
@@ -660,8 +660,11 @@ function render() {
   }
 
   const doneTasks = board.doneTasks || [];
-  const items = showAll ? board.allOpen : board.top5;
-  const extraOpen = Math.max(0, board.allOpen.length - board.top5.length);
+  const inProgressTasks = board.allOpen.filter((t) => Boolean(t.inProgress) && !t.done);
+  const recommendedPool = board.allOpen.filter((t) => !t.inProgress && !t.done);
+  const REC_LIMIT = 4;
+  const visibleRecommended = showAll ? recommendedPool : recommendedPool.slice(0, REC_LIMIT);
+  const extraOpen = Math.max(0, recommendedPool.length - REC_LIMIT);
   const hasMore = extraOpen > 0 || doneTasks.length > 0;
   const moreParts = [
     extraOpen > 0 ? `${extraOpen} open` : '',
@@ -732,16 +735,24 @@ function render() {
     </header>
 
     <main class="list">
-      ${items.length === 0
+      ${inProgressTasks.length === 0 && recommendedPool.length === 0
       ? `<div class="empty-state">No open tasks in TODO.md!</div>`
-      : `<div class="done-divider" title="Tasks ranked by Impact, Joy, Energy, and Time fit"><span>Recommended</span></div>
-         ${showAll && hasMore
-        ? `${items.slice(0, 4).map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 1)).join('')}
-           <button class="divider-toggle-btn divider-toggle-expanded" data-action="toggle-show-all" title="Collapse back to recommended tasks">
-             <span class="divider-toggle-pill">Show Less ${CHIP_ICONS.chevronUp}</span>
-           </button>
-           ${items.slice(4).map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 5)).join('')}`
-        : items.map((t, idx) => renderTaskCard(t, Boolean(t.inProgress), idx + 1)).join('')
+      : `${inProgressTasks.length > 0
+        ? `<div class="done-divider" title="Tasks currently marked [-] in TODO.md"><span>In Progress</span></div>
+           ${inProgressTasks.map((t) => renderTaskCard(t, true)).join('')}`
+        : ''
+      }
+         ${recommendedPool.length > 0
+        ? `<div class="done-divider" title="Tasks ranked by Impact, Joy, Energy, and Time fit"><span>Recommended</span></div>
+           ${showAll && extraOpen > 0
+          ? `${visibleRecommended.slice(0, REC_LIMIT).map((t, idx) => renderTaskCard(t, false, idx + 1)).join('')}
+             <button class="divider-toggle-btn divider-toggle-expanded" data-action="toggle-show-all" title="Collapse back to recommended tasks">
+               <span class="divider-toggle-pill">Show Less ${CHIP_ICONS.chevronUp}</span>
+             </button>
+             ${visibleRecommended.slice(REC_LIMIT).map((t, idx) => renderTaskCard(t, false, idx + REC_LIMIT + 1)).join('')}`
+          : visibleRecommended.map((t, idx) => renderTaskCard(t, false, idx + 1)).join('')
+        }`
+        : ''
       }`
     }
       ${showAll && doneTasks.length > 0
